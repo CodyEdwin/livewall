@@ -78,6 +78,8 @@ private:
     std::string saver_current_;
     double saver_due_ = 0.0;
     std::map<std::string, double> next_due_;
+    std::map<std::string, double> load_started_;
+    std::map<std::string, int> load_retries_;
     std::vector<std::string> runtime_errors_;
 
     guint tick_source_ = 0;
@@ -103,7 +105,7 @@ private:
     std::string primary_monitor_id() const;
     std::string fallback_wallpaper(const std::set<std::string>& exclude = {}) const;
     Assignment ensure_assignment(const Monitor& m);
-    void display_monitor(const std::string& monitor_id);
+    void display_monitor(const std::string& monitor_id, bool retry = false);
     void apply_pause_states();
     void reload_windows_for_wallpaper(const std::string& wallpaper_id);
     void recreate_windows();

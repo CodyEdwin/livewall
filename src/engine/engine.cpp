@@ -139,7 +139,43 @@ gboolean Engine::on_monitors_changed_cb(gpointer data) {
 }
 
 void Engine::debug_tick() {
-    for (auto& [mid, win] : windows_) win->view().query_debug();
+    double now = now_sec();
+    for (auto& [mid, win] : windows_) {
+        win->view().query_debug();
+        // Watchdog: a video can occasionally stay in HAVE_NOTHING if the media
+        // pipeline fails to start (for example when another process is opening
+        // the same media file). Reload the renderer a couple of times.
+        if (win->view().mode() != "playing" || !win->view().loaded()) continue;
+        Assignment a = store_.get_assignment(mid);
+        if (!a.wallpaper) continue;
+        const Wallpaper* w = library_.get(*a.wallpaper);
+        if (!w || w->project.type != "video") continue;
+        const std::string& dbg = win->view().last_debug_json();
+        if (dbg.empty()) continue;
+        int ready = -1, frames = 0;
+        try {
+            JDoc d = JDoc::parse(dbg, "debug");
+            ready = static_cast<int>(jint(d.obj(), "readyState", -1));
+            frames = static_cast<int>(jint(d.obj(), "frames", 0));
+        } catch (const std::exception&) {
+            continue;
+        }
+        if (ready >= 2) continue;
+        if (frames > 0 && ready < 0) continue;
+        auto st = load_started_.find(mid);
+        double started = st == load_started_.end() ? now : st->second;
+        if (load_started_.find(mid) == load_started_.end()) {
+            load_started_[mid] = now;
+            continue;
+        }
+        if (now - started < 2.5) continue;
+        int& tries = load_retries_[mid];
+        if (tries >= 3) continue;
+        ++tries;
+        runtime_errors_.push_back("video stalled on " + mid + " (" + *a.wallpaper + "), retry " + std::to_string(tries));
+        display_monitor(mid, true);
+        apply_pause_states();
+    }
     for (auto& [mid, win] : saver_windows_) win->view().query_debug();
 }
 
@@ -198,10 +234,12 @@ Assignment Engine::ensure_assignment(const Monitor& m) {
     return a;
 }
 
-void Engine::display_monitor(const std::string& monitor_id) {
+void Engine::display_monitor(const std::string& monitor_id, bool retry) {
     auto it = windows_.find(monitor_id);
     const Monitor* m = find_monitor(monitor_id);
     if (it == windows_.end() || !m) return;
+    if (!retry) load_retries_[monitor_id] = 0;
+    load_started_[monitor_id] = now_sec();
     Assignment a = ensure_assignment(*m);
     if (!a.wallpaper) return;
     const Wallpaper* wall = library_.get(*a.wallpaper);
@@ -238,8 +276,13 @@ void Engine::refresh_monitors() {
     std::set<std::string> ids;
     for (const auto& m : monitors_) ids.insert(m.id);
     for (auto it = windows_.begin(); it != windows_.end();) {
-        if (!ids.count(it->first)) it = windows_.erase(it);
-        else ++it;
+        if (!ids.count(it->first)) {
+            load_started_.erase(it->first);
+            load_retries_.erase(it->first);
+            it = windows_.erase(it);
+        } else {
+            ++it;
+        }
     }
     for (auto it = next_due_.begin(); it != next_due_.end();) {
         if (!ids.count(it->first)) it = next_due_.erase(it);

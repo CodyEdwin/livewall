@@ -55,7 +55,19 @@ def _ensure_xvfb(display: str, screen: str, env: dict) -> subprocess.Popen:
     proc = subprocess.Popen(["Xvfb", display, "-screen", "0", screen, "-ac", "-nolisten", "tcp"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _XVFB_PROCS[display] = proc
-    time.sleep(0.9)
+    # Wait until the X server actually answers requests (under load 0.9 s is not always enough).
+    probe_env = dict(os.environ, DISPLAY=display)
+    deadline = time.time() + 10.0
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"Xvfb {display} exited with code {proc.returncode}")
+        r = subprocess.run(["xdotool", "getdisplaygeometry"], env=probe_env, capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        time.sleep(0.1)
+    else:
+        raise RuntimeError(f"Xvfb {display} did not become ready")
+    time.sleep(0.3)
     return proc
 
 

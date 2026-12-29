@@ -46,6 +46,7 @@ video{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;object-
   var v = document.getElementById('v');
   var errors = [];
   var paused = false;
+  var retries = 0;
   window.__livewallErrors = errors;
   function tryPlay(){ try { var p = v.play(); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
   v.addEventListener('error', function(){ errors.push('video error ' + (v.error ? v.error.code : 'unknown')); });
@@ -63,6 +64,14 @@ video{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;object-
       height: v.videoHeight || 0, frames: (v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : 0) || 0,
       errors: errors.slice() };
   };
+  function retryCheck(){
+    if (!paused && v.readyState < 2 && retries < 3) {
+      retries++;
+      try { v.load(); tryPlay(); } catch (e) {}
+      setTimeout(retryCheck, 2200);
+    }
+  }
+  setTimeout(retryCheck, 2200);
   tryPlay();
 })();
 </script></body></html>)HTML";

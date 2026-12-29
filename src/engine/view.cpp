@@ -18,6 +18,7 @@ struct JsPending {
     WallpaperView* self;
     WallpaperView::StringCb cb;
     std::shared_ptr<bool> alive;
+    uint64_t generation;
 };
 
 struct SnapshotPending {
@@ -78,6 +79,8 @@ void WallpaperView::destroy_webview() {
     WebKitWebView* wv = webview_;
     webview_ = nullptr;
     loading_ = false;
+    // Invalidate async JS callbacks belonging to the old web view.
+    ++js_generation_;
     if (!wv) return;
     g_object_ref(wv);
     webkit_web_view_stop_loading(wv);
@@ -345,12 +348,14 @@ void WallpaperView::run_js(const std::string& script, StringCb cb) {
         if (cb) cb("");
         return;
     }
-    auto* pending = new JsPending{this, std::move(cb), alive_};
+    auto* pending = new JsPending{this, std::move(cb), alive_, js_generation_};
     webkit_web_view_evaluate_javascript(
         wv, script.c_str(), -1, nullptr, nullptr, nullptr,
         [](GObject* source, GAsyncResult* res, gpointer user_data) {
             auto* p = static_cast<JsPending*>(user_data);
-            if (p->alive && !*p->alive) {
+            // Drop callbacks if the view was destroyed or the web view was replaced
+            // while this script was still running (avoids stale debug data).
+            if (!p->alive || !*p->alive || p->generation != p->self->js_generation_) {
                 delete p;
                 return;
             }
@@ -368,7 +373,7 @@ void WallpaperView::run_js(const std::string& script, StringCb cb) {
                 g_object_unref(jv);
             }
             if (err) g_error_free(err);
-            if (p->alive && !*p->alive) {
+            if (!*p->alive || p->generation != p->self->js_generation_) {
                 delete p;
                 return;
             }

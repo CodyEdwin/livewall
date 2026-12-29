@@ -76,6 +76,7 @@ private:
     bool ready_emitted_ = false;
     bool allow_navigation_ = false;
     int load_count_ = 0;
+    uint64_t js_generation_ = 0; // bumped whenever the current web view is replaced/destroyed
     std::vector<std::string> errors_;
     std::string last_debug_json_;
     // Async JS callbacks may complete after the view is destroyed; they hold a

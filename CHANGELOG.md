@@ -16,6 +16,8 @@ CLI for Linux/X11 desktops (developed and tested on XFCE).
   static pause/stop behaviour.
 - **Wallpaper types**: video (mp4/webm/mkv/mov/avi/...), images and animated
   GIF/WebP, local HTML/Canvas/WebGL web wallpapers and interactive 2D scenes.
+  Video playback includes a watchdog that reloads the renderer if the WebKit
+  media pipeline stalls before starting.
 - **Scene runtime** (`data/runtime.js`): 1920x1080 logical canvas scaled to
   cover any aspect ratio, image/text/shape/particles/clock layers, procedural
   animations (float, sway, pulse, spin, orbit), mouse parallax, click ripples,

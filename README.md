@@ -21,7 +21,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 ## Features
 
 - **Four wallpaper kinds, one renderer**
-  - **Video** — mp4, webm, mkv, mov, m4v, avi, wmv, flv (H.264 sample included).
+  - **Video** — mp4, webm, mkv, mov, m4v, avi, wmv, flv (H.264 sample included). A
+    media watchdog reloads the renderer if the WebKit/GStreamer pipeline stalls before playback starts.
   - **Images** — png, jpg, gif, webp, bmp, apng, avif, including animated GIFs.
   - **Web** — local HTML/JS/CSS wallpapers with Canvas 2D or real-time WebGL (Nebula Shader uses a
     fragment shader; it falls back to Canvas 2D only when WebGL is unavailable).
