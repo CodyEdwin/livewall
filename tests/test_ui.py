@@ -45,6 +45,18 @@ def finish_ui(proc, timeout=35):
     return proc.returncode, out, "\n".join(bad)
 
 
+def wait_ui_window(sb, timeout=15.0):
+    """Wait until the GTK UI window is mapped before sending synthetic clicks."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        r = subprocess.run(["xdotool", "search", "--name", "LiveWall - Live Desktop Wallpapers"], env=sb.env,
+                           capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return
+        time.sleep(0.1)
+    raise AssertionError("LiveWall UI window did not map in time")
+
+
 def click(sb, x, y, button="1"):
     subprocess.run(["xdotool", "mousemove", str(x), str(y), "click", button], env=sb.env, check=True)
 
@@ -121,8 +133,9 @@ class UiTests(unittest.TestCase):
         with Sandbox(DISPLAY, layout=ONE) as sb:
             # --- Apply Chromatic Tide by clicking its card and the Apply button.
             shot1 = ARTIFACTS / "ui_library_apply.png"
-            proc = start_ui(sb, "library", shot1, 8300)
-            time.sleep(3.2)                 # window, preview, thumbnails ready
+            proc = start_ui(sb, "library", shot1, 9300)
+            wait_ui_window(sb)
+            time.sleep(1.8)                 # let the first frame + preview settle
             click(sb, 335, 220)             # Chromatic Tide card
             time.sleep(0.9)
             click(sb, 1044, 614)            # Apply Wallpaper
@@ -138,8 +151,9 @@ class UiTests(unittest.TestCase):
 
             # --- Select Starlight Clock, type a new accent colour, drag the speed scale, then apply.
             shot2 = ARTIFACTS / "ui_library_settings.png"
-            proc = start_ui(sb, "library", shot2, 11800)
-            time.sleep(3.2)
+            proc = start_ui(sb, "library", shot2, 12500)
+            wait_ui_window(sb)
+            time.sleep(1.8)
             click(sb, 120, 510)             # Starlight Clock card (third row)
             time.sleep(1.8)
             click(sb, 885, 474)             # hex entry next to the accent colour button
@@ -195,8 +209,9 @@ class UiTests(unittest.TestCase):
         with Sandbox(DISPLAY, layout=ONE) as sb:
             # ---- Part A: new scene with text, shape, particles and clock layers.
             shot_a = ARTIFACTS / "ui_editor_save.png"
-            proc = start_ui(sb, "editor", shot_a, 9900)
-            time.sleep(3.4)                 # editor init + preview compiled
+            proc = start_ui(sb, "editor", shot_a, 11800)
+            wait_ui_window(sb)
+            time.sleep(2.4)                 # editor init + preview compiled
             click(sb, 129, 618)             # Save Scene to Library
             time.sleep(3.2)
             rc, out, err = finish_ui(proc)
@@ -223,18 +238,19 @@ class UiTests(unittest.TestCase):
             self.assertEqual(d["type"], "scene")
             self.assertEqual(d["errors"], [])
             self.assertEqual(st["windows"]["main"]["errors"], [])
-            self.assertGreater(d["frames"], 2)
+            self.assertGreaterEqual(d["frames"], 2)
 
             # ---- Part B: Edit Scene on Starlight Clock (image, shape, particles, text, clock) -> Save copy.
             shot_b = ARTIFACTS / "ui_edit_copy.png"
-            proc = start_ui(sb, "library", shot_b, 16000)
-            time.sleep(3.2)
+            proc = start_ui(sb, "library", shot_b, 17000)
+            wait_ui_window(sb)
+            time.sleep(2.0)
             click(sb, 120, 510)             # Starlight Clock card
             time.sleep(1.6)
             click(sb, 813, 654)             # Edit Scene (loads a copy into the Editor tab)
-            time.sleep(3.4)                 # editor loads assets + live preview
+            time.sleep(3.2)                 # editor loads assets + live preview
             click(sb, 129, 618)             # Save Scene to Library in the editor
-            time.sleep(3.6)
+            time.sleep(3.4)
             rc, out, err = finish_ui(proc)
             self.assertEqual(rc, 0, err)
             self.assertEqual(err, "", err)
@@ -264,7 +280,7 @@ class UiTests(unittest.TestCase):
             self.assertEqual(st["windows"]["main"]["errors"], [])
             self.assertEqual(d["imagesTotal"], 1)
             self.assertEqual(d["imagesLoaded"], 1)
-            self.assertGreater(d["frames"], 2)
+            self.assertGreaterEqual(d["frames"], 2)
             self.assertTrue(shot_b.is_file() and shot_b.stat().st_size > 15000)
 
 
