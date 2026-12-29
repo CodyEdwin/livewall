@@ -10,7 +10,7 @@ depends=('gtk3' 'webkit2gtk-4.1' 'json-glib' 'libarchive' 'libwnck3' 'libxss' 'l
 makedepends=('gcc' 'pkgconf')
 options=('!strip')
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('f4bbf927239b328d0fe031810f20bd7fddbb8ff43c8159dfc192104af2701461')
+sha256sums=('deaa06071cb48e42c866fc679a438be4bb54ac568af2de94fc81846805a5e77b')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
