@@ -1,0 +1,16 @@
+{
+  "id": "starlight-clock",
+  "title": "Starlight Clock",
+  "type": "scene",
+  "entry": "scene.json",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "An analog clock and large digital time set against drifting stars and layered violet peaks. Mouse movement adds depth parallax; clicks leave a soft ripple.",
+  "tags": ["scene", "clock", "night", "interactive", "minimal"],
+  "version": 1,
+  "resolution": "1920x1080",
+  "settings": [
+    {"key": "accent", "type": "color", "label": "Accent Color", "default": "#a78bfa"},
+    {"key": "speed", "type": "range", "label": "Star Drift Speed", "min": 0.2, "max": 2.5, "step": 0.05, "default": 1.0}
+  ]
+}

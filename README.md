@@ -1,0 +1,335 @@
+# LiveWall
+
+**Live desktop wallpapers for Linux/X11 — a Wallpaper Engine-style app written in modular C++17.**
+
+LiveWall brings animated desktop backgrounds to XFCE and other X11 desktops: play videos, GIFs and web
+pages behind your windows, run interactive 2D scenes with mouse parallax, build your own scene in a live
+editor, organize wallpapers into timed playlists per monitor, let everything auto-pause for fullscreen
+games, and share wallpapers as portable `.livewall` packages.
+
+It is an original, clean-room implementation inspired by Wallpaper Engine's feature set (Steam app
+431960). It uses no Valve code, assets or services.
+
+![Installed wallpapers browser](docs/screenshots/ui_library.png)
+
+| Live scene preview + settings | Scene editor |
+| --- | --- |
+| ![Per-wallpaper settings](docs/screenshots/ui_library_settings.png) | ![Scene editor](docs/screenshots/ui_editor_save.png) |
+| **Playlists** | **Settings** |
+| ![Playlists](docs/screenshots/ui_playlists.png) | ![Settings](docs/screenshots/ui_settings.png) |
+
+## Features
+
+- **Four wallpaper kinds, one renderer**
+  - **Video** — mp4, webm, mkv, mov, m4v, avi, wmv, flv (H.264 sample included).
+  - **Images** — png, jpg, gif, webp, bmp, apng, avif, including animated GIFs.
+  - **Web** — local HTML/JS/CSS wallpapers with Canvas 2D or real-time WebGL (Nebula Shader uses a
+    fragment shader; it falls back to Canvas 2D only when WebGL is unavailable).
+  - **Scenes** — a JSON scene format rendered by the built-in Canvas runtime: image, text, shape,
+    particle and clock layers, float/sway/pulse/spin/orbit animations, mouse parallax, click ripples,
+    `{hm}`/`{date}`/`{ampm}` tokens and `$setting` bindings for user-customizable colors/speeds.
+- **Desktop windows that stay behind your apps** on every monitor, with static preview overlay while
+  loading, paused or stopped.
+- **Wallpaper browser** — dark GTK3 UI with live WebKit preview, search, type filters, real
+  thumbnails, per-wallpaper controls (color picker + hex entry, sliders, switches, selects, text),
+  monitor selector and one-click Apply. Per-wallpaper settings update the desktop and preview live.
+- **Playlists** — ordered items, rotation interval, shuffle without immediate repeats, per-monitor
+  playback, next/previous, and persistence across engine restarts. Two default playlists are seeded:
+  *Default Mix* and *Screensaver*.
+- **Multi-monitor** — one window per monitor with independent wallpaper, settings and playlist.
+- **Auto pause / stop** — detect fullscreen apps and games (Wnck + geometry fallback for borderless
+  fullscreen), or pause whenever any application window is focused; choose **Pause** (freeze frame) or
+  **Stop** (destroy the WebKit renderer and show the static preview to save resources).
+- **Screensaver mode** — optional idle timer (XScreenSaver extension), full-monitor keep-above windows
+  cycling a chosen playlist, exits on any mouse/keyboard input, also triggerable with
+  `livewall screensaver`.
+- **Scene editor** — add/remove/reorder/duplicate layers, edit every property live through the same
+  runtime used on the desktop, choose images (copied into the package), preserve the wallpaper's
+  settings when editing a copy, capture a WebKit snapshot as the thumbnail, and save straight into the
+  library.
+- **Sharing** — export any wallpaper to a self-contained `.livewall` zip, import files, web folders,
+  project folders or packages via file chooser or drag-and-drop. Extraction is hardened against
+  zip-slip/traversal, symlinks, duplicates, encryption and archive bombs.
+- **CLI + daemon** — the engine runs in the background and is controlled over a JSON-lines Unix
+  socket; `livewall` auto-spawns it when needed. Scriptable commands cover everything the UI does
+  (except the interactive editor, which also has `livewall scene save`).
+- **Settings** — hardware acceleration, mute video, frame-rate limit (15/30/60), auto-pause behavior,
+  screensaver timeout/playlist, and autostart at desktop login (writes an XDG autostart entry).
+- **Original built-ins** — 7 wallpapers, all MIT licensed and generated procedurally or with ffmpeg:
+
+| Built-in | Type | Highlights |
+| --- | --- | --- |
+| Aurora Drift | scene | SVG ribbons, stars, pulsing moon ring, parallax + click ripples |
+| Starlight Clock | scene | Analog + digital clock, star field, peaks, accent/speed settings |
+| Matrix Rain | web | Canvas 2D glyph rain with pointer spotlight, color + speed settings |
+| Nebula Shader | web | WebGL fractal plasma with mouse steering, color + speed settings |
+| Minimal Clock | web | Frosted glass clock, animated blobs, 12/24h, seconds, accent settings |
+| Chromatic Tide | video | 1280x720 looping H.264 gradient video |
+| Orbital Loop | image | Animated GIF gradient loop |
+
+## Requirements
+
+LiveWall targets X11 desktops, with XFCE as the primary tested environment. Everything is built from
+source with `g++` and `pkg-config`; there are no Python/Node/Rust runtime dependencies. Python 3 is
+only used for build/test helper scripts.
+
+Arch Linux packages (the development machine):
+
+```bash
+sudo pacman -S --needed base-devel pkgconf gcc gtk3 webkit2gtk-4.1 json-glib libarchive \
+  libwnck3 libxss xorg-x11 xorg-xrandr gdk-pixbuf2 cairo ffmpeg python
+# Test-only extras:
+sudo pacman -S --needed xvfb-run xorg-server-xvfb xfwm4 xdotool
+```
+
+On other distributions install the equivalent development packages for GTK 3, WebKit2GTK 4.1,
+json-glib, libarchive, libwnck, XScreenSaver, X11, GdkPixbuf and Cairo.
+
+## Build, install, run
+
+```bash
+make compile          # builds build/livewall (CLI + daemon + UI) and build/livewall_tests
+make test             # C++ unit tests + Xvfb engine/CLI and UI/editor integration tests
+make smoke            # quick CLI/unit smoke check
+./install.sh          # installs into ~/.local (use --prefix /usr/local or --prefix /usr for system-wide)
+livewall ui           # open the wallpaper browser (starts the engine daemon automatically)
+```
+
+`install.sh` supports `--prefix PATH`, `--destdir DIR` (packaging) and `--uninstall`. `make dist`
+creates `dist/livewall-0.1.0.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
+packages that release tarball for Arch (`makepkg` alongside the downloaded tarball).
+
+The engine keeps running when the browser window is closed. Use the tray-less CLI or reopen the UI:
+
+```bash
+livewall status          # JSON status: monitors, assignments, windows, debug info
+livewall ui
+livewall quit
+```
+
+## Using the app
+
+- **Installed** — pick a wallpaper card to see a live preview and edit its settings, choose a monitor
+  (or *All monitors*) and press **Apply Wallpaper**. Scenes also offer **Edit Scene** (loads a copy
+  into the editor); installed user wallpapers can be deleted; everything can be exported.
+- **Playlists** — create a playlist, add wallpapers, reorder them, set the rotation interval, shuffle
+  and save, then **Play on Monitor**. Use `livewall next` / `livewall prev` (or bind them to keyboard
+  shortcuts in XFCE) to skip through the active playlist.
+- **Editor** — click a layer to edit its properties. Image layers open a file chooser and copy the
+  image into the wallpaper package. **Save Scene to Library** snapshots the preview as thumbnail and
+  creates a new user wallpaper; it appears immediately in *Installed*.
+- **Share & Import** — import files/folders or drag-and-drop them anywhere onto the window; export any
+  wallpaper as `.livewall`.
+- **Settings** — changes apply immediately; hardware acceleration / FPS changes recreate wallpaper
+  windows, which briefly reloads them.
+
+### Command line
+
+```text
+livewall ui                                  Open the browser (auto-starts the engine)
+livewall status                              Engine state as JSON (monitors, assignments, windows, debug info)
+livewall list [--type TYPE] [QUERY]          Library listing as JSON
+livewall apply <id> [--monitor M|all]        Apply wallpaper to one monitor (default: primary) or all
+livewall next [--monitor M|all]              Next playlist/wallpaper
+livewall prev [--monitor M|all]              Previous playlist/wallpaper
+livewall pause | resume                      Pause/resume all wallpapers
+livewall screensaver [on|off|toggle]         Enter/leave screensaver mode
+livewall import <path> [--title T]           Import video/image/GIF/HTML/folder/.livewall
+livewall export <id> <dest>                  Export wallpaper as .livewall
+livewall remove <id>                         Delete a user wallpaper
+livewall playlist list|show|create|set|delete|play ...
+livewall setting get | setting set <key> <value>
+livewall set-wallpaper-setting <id> <key> <value>
+livewall scene save --title T --scene FILE [--thumbnail FILE] [--asset rel=path]...
+livewall autostart enable|disable|status
+livewall run [--layout FILE]                 Run the engine in the foreground (debugging/tests)
+livewall ping | quit | version | help
+```
+
+All responses are JSON. Example:
+
+```bash
+livewall apply aurora-drift
+livewall set-wallpaper-setting aurora-drift accent '#ff3366'
+livewall playlist create night --interval 60 --shuffle --items aurora-drift,starlight-clock,nebula-shader
+livewall playlist play night --monitor HDMI-1
+livewall setting set screensaver_enabled true
+livewall setting set screensaver_timeout 300
+```
+
+Monitor identifiers are stable connector names such as `DVI-I-1` or `HDMI-A-0` (from
+`livewall status`). The primary monitor is used when `--monitor` is omitted.
+
+## Wallpaper packages
+
+A wallpaper is a directory with `project.json` plus its assets; built-ins live in
+`data/wallpapers/`, imported/edited wallpapers in `$XDG_DATA_HOME/livewall/wallpapers/<id>/`
+(usually `~/.local/share/livewall/wallpapers`).
+
+```json
+{
+  "id": "my-scene",
+  "title": "My Scene",
+  "type": "scene",
+  "entry": "scene.json",
+  "thumbnail": "preview.png",
+  "author": "You",
+  "description": "Shown in the browser",
+  "tags": ["night", "chill"],
+  "version": 1,
+  "resolution": "1920x1080",
+  "settings": [
+    {"key": "accent", "type": "color", "label": "Accent", "default": "#a78bfa"},
+    {"key": "speed", "type": "range", "label": "Speed", "min": 0.2, "max": 2.5, "step": 0.05, "default": 1}
+  ]
+}
+```
+
+Supported `type` values and `entry` files:
+
+- `scene` — JSON scene rendered by the runtime (see below).
+- `video` — video file (mp4/webm/mkv/mov/...); exported Workshop-style packages should use mp4.
+- `image` — static or animated image (GIF/WebP).
+- `web` — HTML entry point (`index.html`); relative CSS/JS/assets work, and the page receives
+  `window.LIVEWALL_SETTINGS` plus `window.livewall.on("pause"|"resume", fn)` hooks. Optional page hooks
+  `window.__livewallSetPaused(bool)` and `window.__livewallDebug()` enable native freezing and debug
+  reporting; otherwise LiveWall pauses generic pages by hiding the web view and showing the preview.
+
+Setting types: `color` (`#rrggbb`), `range` (`min`, `max`, `step`), `bool`, `select`
+(`options`: strings or `{value,label}` objects), `text` (`max_length`). In scenes, any string
+property starting with `$` is resolved from the wallpaper's settings, e.g. `"color": "$accent"`;
+a numeric `speed` setting scales all animations globally.
+
+### Scene format
+
+Scenes use a 1920x1080 logical canvas scaled to **cover** the monitor (other aspect ratios are
+cropped like video wallpapers). Example:
+
+```json
+{
+  "version": 1,
+  "background": "#050816",
+  "layers": [
+    {"id": "sky", "name": "Sky", "type": "shape", "shape": "rect", "x": 960, "y": 540,
+     "width": 1920, "height": 1080, "gradient": ["#050816", "#1e1b4b"], "gradientAngle": 150},
+    {"id": "stars", "name": "Stars", "type": "particles", "x": 960, "y": 540, "width": 1920,
+     "height": 1080, "count": 120, "colors": ["#ffffff", "$accent"], "size": 2.4, "speed": 6,
+     "drift": 14, "direction": 90, "spread": 360, "twinkle": true, "blur": 5, "seed": 7},
+    {"id": "clock", "name": "Clock", "type": "clock", "x": 1480, "y": 300, "width": 240,
+     "height": 240, "faceColor": "#0b1026cc", "color": "#ffffff", "showSeconds": true},
+    {"id": "title", "name": "Title", "type": "text", "x": 960, "y": 300, "size": 140,
+     "weight": 800, "color": "#ffffff", "text": "LiveWall {hm}", "shadow": true,
+     "animation": {"type": "float", "amount": 8, "speed": 0.4, "phase": 0}, "parallax": 0.3},
+    {"id": "photo", "name": "Photo", "type": "image", "src": "assets/photo.png", "x": 960,
+     "y": 540, "width": 640, "height": 360, "fit": "cover", "opacity": 0.9}
+  ]
+}
+```
+
+- Common layer fields: `id`, `name`, `type`, `x`, `y`, `opacity`, `rotation`, `visible`,
+  `parallax` (-2..2), `animation` (`none`/`float`/`sway`/`pulse`/`spin`/`orbit` + `amount`, `speed`,
+  `phase`).
+- `image`: `src`, `width`, `height`, `fit` (`stretch`/`contain`/`cover`).
+- `text`: `text`, `size`, `color`, `font`, `weight`, `align`, `shadow`. Tokens: `{hm}`, `{time}`,
+  `{seconds}`, `{date}`, `{weekday}`, `{year}`, `{ampm}`, `{hours}`, `{minutes}`.
+- `shape`: `shape` (`rect`/`circle`/`ring`/`triangle`/`line`), `width`, `height`, `color`, optional
+  `gradient` (two colors) + `gradientAngle`, `radius`, `strokeWidth`.
+- `particles`: `width`, `height` (field), `count`, `color`/`colors`, `size`, `speed`, `drift`,
+  `direction`, `spread`, `gravity`, `twinkle`, `blur`, `seed`.
+- `clock`: `width`, `height`, `color`, `faceColor`, `showSeconds`.
+
+Run `livewall scene save --title ... --scene file.json --asset assets/photo.png=local.png` to
+validate and install a scene created by hand or by another tool.
+
+### `.livewall` packages
+
+Export wraps the wallpaper directory (with normalized `project.json`) in a zip. Import validates every
+entry and refuses unsafe archives; existing IDs are never overwritten (a unique suffix is added). This
+is the local replacement for Steam Workshop sharing.
+
+## Architecture
+
+```
+src/
+  core/       Pure logic library (no GTK window code), unit tested:
+    util, paths, json_util, models (validation), state (atomic persistence),
+    thumbnail (ffmpeg + GdkPixbuf + cairo), scenefmt (scene validation),
+    library (scan/import/export/remove via libarchive), render (HTML builders),
+    playlists (rotation/shuffle), ipc (client protocol)
+  engine/     GTK/WebKit engine + daemon:
+    monitors (Gdk discovery + layout JSON), view (WallpaperView: WebKit + static overlay,
+    pause/stop, JS eval, snapshot), window (desktop/screensaver window), activity
+    (Wnck active/fullscreen + XScreenSaver idle), engine (assignments, timers, playlists,
+    screensaver, command dispatch, status), daemon (Gio Unix-socket JSON-lines server)
+  ui/         GTK3 client: app shell/polling/drag-drop, library_view, playlists_view,
+    editor_view, settings_share_view, widgets
+  cli/        Single `livewall` binary: CLI commands, daemon entry (`run`/`_daemon`),
+    auto-spawn, autostart, `ui` launcher
+  generated/  assets.inc (embedded runtime.js + style.css), produced at build time
+data/
+  runtime.js  Scene runtime (also embedded into the binary)
+  style.css   UI stylesheet (also embedded)
+  wallpapers/ Built-in wallpapers and real preview thumbnails
+  livewall.desktop
+assets/       livewall.svg icon
+scripts/      Build/test helper scripts (asset embedding, preview capture, dist)
+tests/        C++ unit tests + Python Xvfb integration harnesses
+```
+
+- **Rendering** — every wallpaper becomes a `RenderSpec` (inline HTML or local URI) loaded in a
+  `WebKitWebView` in an ephemeral `WebKitWebContext`. Wrappers for scene/video/image expose
+  `__livewallSetPaused`, `__livewallSetMuted` and `__livewallDebug`; generic web wallpapers get a
+  bootstrap user script providing `window.LIVEWALL_SETTINGS`, `window.livewall.on(...)` and fallback
+  hooks.
+- **Desktop windows** — `Gdk.WindowTypeHint.DESKTOP`, keep-below, skip taskbar/pager, no focus, pinned
+  to monitor geometry, with post-map geometry enforcement. Screensaver windows are normal keep-above
+  windows covering each monitor.
+- **Pause/stop** — scenes and wrappers freeze natively (requestAnimationFrame stops, video pauses,
+  last frame stays visible); generic web pages are hidden and replaced by the static preview. `stop`
+  destroys the web view for both and resumes by reloading.
+- **State** — `~/.config/livewall/settings.json` and `state.json` are written atomically; corrupt
+  files are backed up with a timestamp and replaced by defaults. User data is under
+  `~/.local/share/livewall/wallpapers`, cache under `~/.cache/livewall`.
+- **Testing hooks for overrides** — `LIVEWALL_CONFIG_DIR`, `LIVEWALL_DATA_DIR`, `LIVEWALL_CACHE_DIR`,
+  `LIVEWALL_SOCKET`, `LIVEWALL_BUILTIN_DIR`, `LIVEWALL_DATA_ROOT`, `LIVEWALL_LOG`,
+  `LIVEWALL_NO_AUTOSPAWN`; UI test hooks `LIVEWALL_UI_TAB`, `LIVEWALL_UI_SHOT`,
+  `LIVEWALL_UI_AUTOCLOSE_MS`, `LIVEWALL_UI_IMPORT_PATH`, `LIVEWALL_UI_EXPORT_SPEC`,
+  `LIVEWALL_WEBKIT_SOFTWARE`.
+
+## Testing
+
+```bash
+make unit                              # C++ unit tests only (fast, no X server)
+make test                              # unit + tests/test_engine.py + tests/test_ui.py on private Xvfb displays
+python3 tests/test_engine.py           # engine/CLI integration only (uses Xvfb :71, xdotool, xfwm4)
+python3 tests/test_ui.py               # UI/editor integration only (uses Xvfb :72, xdotool)
+```
+
+The integration tests start their own Xvfb displays and engine sandboxes with temporary config/data
+directories — they never touch the user's live desktop or configuration. They render every built-in
+and check frame diffs, drive real fullscreen windows for auto-pause, simulate mouse/keyboard input for
+the screensaver, click actual UI controls with `xdotool`, and assert on screenshots saved under
+`tests/artifacts/`. `make dist` produces the release source archive.
+
+## Security notes & limitations
+
+- **Local HTML wallpapers are trusted code.** LiveWall blocks popups, permission requests and
+  post-load navigation, uses an ephemeral WebKit context, and disables universal file access, but a
+  web wallpaper is ordinary HTML/JS running with your user's privileges (like any browser page opened
+  locally). Only import web wallpapers you trust.
+- **Desktop icons**: xfdesktop draws icons on its own desktop layer; LiveWall's desktop window covers
+  that layer while wallpapers are running. Launch apps from the panel/menu or a file manager.
+- **Steam Workshop / Android / Windows features** are intentionally out of scope: sharing is via
+  `.livewall` packages, there is no mobile app or Razer Chroma/iCUE integration, and there is no full
+  3D model/scene editor. WebGL wallpapers cover real-time shader graphics.
+- **Application wallpapers are not supported** (upstream removed them for security; LiveWall never
+  implemented them).
+- **X11 only** — tested on XFCE/X11; DPMS/compositor-specific tricks are not used, and behaviour can
+  vary with other window managers that treat `_NET_WM_WINDOW_TYPE_DESKTOP` differently.
+- Animations run inside WebKit; on machines without GPU acceleration WebGL fallbacks or lower FPS
+  limits are recommended (Settings → Hardware acceleration / Max animation frame rate).
+
+## License
+
+MIT — see [LICENSE](LICENSE). All bundled wallpapers, the scene runtime, UI design and documentation
+are original works created for this project.

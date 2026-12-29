@@ -1,0 +1,9 @@
+build/
+dist/
+src/generated/assets.inc
+tests/artifacts/
+__pycache__/
+*.pyc
+*.pyo
+*.swp
+.DS_Store

@@ -1,0 +1,15 @@
+{
+  "id": "nebula-shader",
+  "title": "Nebula Shader",
+  "type": "web",
+  "entry": "index.html",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "A real-time WebGL fragment shader painting animated fractal nebula clouds. The mouse steers the camera and the accent colour tints the plasma. Falls back to a Canvas 2D renderer if WebGL is unavailable.",
+  "tags": ["web", "webgl", "shader", "space", "interactive"],
+  "version": 1,
+  "settings": [
+    {"key": "color", "type": "color", "label": "Accent Color", "default": "#7c5cff"},
+    {"key": "speed", "type": "range", "label": "Flow Speed", "min": 0.2, "max": 2.5, "step": 0.05, "default": 1.0}
+  ]
+}

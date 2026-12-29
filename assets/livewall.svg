@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1026"/>
+      <stop offset="0.55" stop-color="#312e81"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.5" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#fff7d6"/>
+      <stop offset="1" stop-color="#93c5fd"/>
+    </radialGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bg)"/>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="3"/>
+  <circle cx="176" cy="78" r="26" fill="url(#moon)"/>
+  <circle cx="176" cy="78" r="36" fill="none" stroke="#67e8f9" stroke-opacity="0.75" stroke-width="3"/>
+  <path d="M34 168 C 68 110, 108 128, 138 158 S 196 186, 226 136 L 226 176 C 194 214, 156 198, 126 176 S 66 160, 34 206 Z" fill="url(#wave)" opacity="0.88"/>
+  <path d="M34 200 C 86 174, 128 196, 166 204 S 208 196, 228 178 L 228 212 C 192 230, 152 222, 116 214 S 68 208, 34 224 Z" fill="#0f172a" opacity="0.85"/>
+  <circle cx="70" cy="84" r="3" fill="#ffffff" opacity="0.9"/>
+  <circle cx="112" cy="62" r="2" fill="#c7d2fe" opacity="0.9"/>
+  <circle cx="98" cy="104" r="1.6" fill="#ffffff" opacity="0.7"/>
+  <circle cx="146" cy="98" r="1.8" fill="#ffffff" opacity="0.65"/>
+  <circle cx="56" cy="122" r="1.5" fill="#bae6fd" opacity="0.8"/>
+</svg>

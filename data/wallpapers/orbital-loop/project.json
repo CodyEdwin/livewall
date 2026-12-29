@@ -1,0 +1,12 @@
+{
+  "id": "orbital-loop",
+  "title": "Orbital Loop",
+  "type": "image",
+  "entry": "image.gif",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "A compact animated GIF of warm and cool gradients orbiting each other. Shows how animated image wallpapers are imported, scaled to cover any monitor and used as static previews while paused or stopped.",
+  "tags": ["image", "gif", "animated", "abstract"],
+  "version": 1,
+  "resolution": "480x270"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "chromatic-tide",
+  "title": "Chromatic Tide",
+  "type": "video",
+  "entry": "video.mp4",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "A looping 1280x720 H.264 video of slowly rotating ocean-toned radial gradients. Rendered through WebKit's media pipeline and automatically paused or stopped when a fullscreen app is active.",
+  "tags": ["video", "abstract", "gradient", "loop"],
+  "version": 1,
+  "resolution": "1280x720"
+}

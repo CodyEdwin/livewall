@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=LiveWall
+GenericName=Live Wallpaper Manager
+Comment=Browse, apply, create and share live desktop wallpapers
+Exec=livewall ui
+Icon=livewall
+Terminal=false
+Categories=Graphics;DesktopSettings;Utility;
+Keywords=wallpaper;desktop;live;animated;video;webgl;scene;
+StartupNotify=true

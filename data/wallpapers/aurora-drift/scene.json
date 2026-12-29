@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "background": "#040816",
+  "layers": [
+    {"id": "backdrop", "name": "Night Sky Gradient", "type": "shape", "shape": "rect", "x": 960, "y": 540, "width": 1920, "height": 1080, "radius": 0, "gradient": ["#020617", "#1e1b4b"], "gradientAngle": 150},
+    {"id": "stars", "name": "Star Field", "type": "particles", "x": 960, "y": 540, "width": 1920, "height": 1080, "count": 150, "colors": ["#ffffff", "#9fd8ff", "$accent"], "size": 2.2, "speed": 4, "drift": 14, "direction": 90, "spread": 360, "gravity": 0, "twinkle": true, "blur": 6, "seed": 21, "parallax": 0.15},
+    {"id": "ring", "name": "Moon Ring", "type": "shape", "shape": "ring", "x": 1480, "y": 310, "width": 240, "height": 240, "color": "$accent", "strokeWidth": 5, "opacity": 0.8, "parallax": 0.25, "animation": {"type": "pulse", "amount": 0.06, "speed": 0.12, "phase": 0}},
+    {"id": "moon", "name": "Moon Core", "type": "shape", "shape": "circle", "x": 1480, "y": 310, "width": 150, "height": 150, "gradient": ["#fdf6e3", "#93c5fd"], "gradientAngle": 120, "opacity": 0.92, "parallax": 0.25},
+    {"id": "aurora-a", "name": "Aurora Ribbon A", "type": "image", "src": "assets/aurora-a.svg", "x": 760, "y": 430, "width": 1600, "height": 800, "fit": "contain", "opacity": 0.9, "parallax": 0.4, "animation": {"type": "sway", "amount": 70, "speed": 0.06, "phase": 0.1}},
+    {"id": "aurora-b", "name": "Aurora Ribbon B", "type": "image", "src": "assets/aurora-b.svg", "x": 1180, "y": 500, "width": 1600, "height": 800, "fit": "contain", "opacity": 0.8, "parallax": 0.8, "animation": {"type": "float", "amount": 34, "speed": 0.08, "phase": 0.4}},
+    {"id": "mountains", "name": "Mountain Layers", "type": "image", "src": "assets/mountains.svg", "x": 960, "y": 800, "width": 1920, "height": 560, "fit": "stretch", "parallax": 0.18},
+    {"id": "title", "name": "Caption", "type": "text", "x": 360, "y": 130, "size": 40, "weight": 700, "align": "left", "color": "#e2e8f0", "opacity": 0.8, "text": "AURORA DRIFT\n{hm}  ·  {date}", "shadow": true, "parallax": 0.1}
+  ]
+}

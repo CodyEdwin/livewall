@@ -1,0 +1,15 @@
+{
+  "id": "matrix-rain",
+  "title": "Matrix Rain",
+  "type": "web",
+  "entry": "index.html",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "A Canvas 2D digital rain web wallpaper. Move the mouse for a glowing spotlight, and tune the glyph colour and fall speed in the wallpaper settings.",
+  "tags": ["web", "canvas", "matrix", "interactive", "retro"],
+  "version": 1,
+  "settings": [
+    {"key": "color", "type": "color", "label": "Glyph Color", "default": "#22c55e"},
+    {"key": "speed", "type": "range", "label": "Fall Speed", "min": 0.2, "max": 2.5, "step": 0.05, "default": 1.0}
+  ]
+}
