@@ -7,6 +7,7 @@
 #include "core/library.h"
 #include "core/models.h"
 #include "core/state.h"
+#include "desktop_icons.h"
 #include "monitors.h"
 #include "window.h"
 
@@ -61,6 +62,9 @@ private:
     Store store_;
     Library library_;
     ActivityMonitor activity_;
+    DesktopIcons icons_;
+    bool replaced_xfdesktop_ = false;
+    double last_xfdesktop_try_ = -1e9;
     std::vector<Monitor> monitors_;
     std::map<std::string, std::unique_ptr<WallpaperWindow>> windows_;
     std::map<std::string, std::unique_ptr<WallpaperWindow>> saver_windows_;
@@ -110,6 +114,13 @@ private:
     void reload_windows_for_wallpaper(const std::string& wallpaper_id);
     void recreate_windows();
     void sync_playlist_due(const std::string& playlist_id);
+
+    // desktop icons / xfdesktop lifecycle
+    void apply_desktop_icons_setting();
+    void push_desktop_icons();
+    void on_desktop_icons_changed();
+    void handle_desktop_message(const std::string& message, GtkWindow* parent);
+    void on_files_dropped(const std::vector<std::string>& paths);
 
     // operations
     std::vector<std::string> resolve_target_monitors(JsonObject* req) const;

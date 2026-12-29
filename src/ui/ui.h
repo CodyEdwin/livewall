@@ -97,6 +97,7 @@ struct App {
     GtkWidget* set_mute = nullptr;
     GtkWidget* set_fps = nullptr;
     GtkWidget* set_autostart = nullptr;
+    GtkWidget* set_desktop_icons = nullptr;
 
     // ---- editor view
     bool editor_initialized = false;

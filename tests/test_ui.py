@@ -283,6 +283,30 @@ class UiTests(unittest.TestCase):
             self.assertGreaterEqual(d["frames"], 2)
             self.assertTrue(shot_b.is_file() and shot_b.stat().st_size > 15000)
 
+    def test_04_settings_desktop_icons_switch(self):
+        """c1: the Settings switch toggles desktop_icons and Save Settings persists it to the engine."""
+        with Sandbox(DISPLAY, layout=ONE) as sb:
+            sb.cli("setting", "set", "desktop_icons", "false")
+            self.assertFalse(sb.status()["settings"]["desktop_icons"])
+            self.assertFalse(sb.status()["desktop_icons"]["enabled"])
+            shot = ARTIFACTS / "ui_settings_desktop_icons.png"
+            proc = start_ui(sb, "settings", shot, 6500)
+            wait_ui_window(sb)
+            time.sleep(1.6)
+            click(sb, 521, 540)             # Show desktop icons switch (off -> on)
+            time.sleep(0.4)
+            click(sb, 86, 603)              # Save Settings
+            time.sleep(0.9)
+            rc, out, err = finish_ui(proc)
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(err, "", err)
+            st = sb.poll(lambda s: s["settings"]["desktop_icons"] is True and s["desktop_icons"]["enabled"] is True,
+                         timeout=6, desc="Settings UI saved desktop_icons=true")
+            self.assertTrue(st["desktop_icons"]["enabled"])
+            saved = json.loads((sb.tmp / "cfg" / "settings.json").read_text())
+            self.assertTrue(saved.get("desktop_icons", False))
+            self.assertTrue(shot.is_file() and shot.stat().st_size > 15000)
+
 
 if __name__ == "__main__":
     ARTIFACTS.mkdir(exist_ok=True)

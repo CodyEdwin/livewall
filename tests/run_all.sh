@@ -20,4 +20,12 @@ echo "== UI / Editor integration tests (Xvfb) =="
 python3 -u tests/test_ui.py
 
 echo
+echo "== Desktop icons integration tests (Xvfb) =="
+if command -v dbus-run-session >/dev/null 2>&1; then
+  dbus-run-session -- python3 -u tests/test_icons.py
+else
+  python3 -u tests/test_icons.py
+fi
+
+echo
 echo "All LiveWall tests passed."

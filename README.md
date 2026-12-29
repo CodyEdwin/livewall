@@ -3,9 +3,10 @@
 **Live desktop wallpapers for Linux/X11 — a Wallpaper Engine-style app written in modular C++17.**
 
 LiveWall brings animated desktop backgrounds to XFCE and other X11 desktops: play videos, GIFs and web
-pages behind your windows, run interactive 2D scenes with mouse parallax, build your own scene in a live
-editor, organize wallpapers into timed playlists per monitor, let everything auto-pause for fullscreen
-games, and share wallpapers as portable `.livewall` packages.
+pages behind your windows, run interactive 2D scenes with mouse parallax, keep a full desktop icon
+layer above the wallpaper, build your own scene in a live editor, organize wallpapers into timed
+playlists per monitor, let everything auto-pause for fullscreen games, and share wallpapers as
+portable `.livewall` packages.
 
 It is an original, clean-room implementation inspired by Wallpaper Engine's feature set (Steam app
 431960). It uses no Valve code, assets or services.
@@ -17,6 +18,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | ![Per-wallpaper settings](docs/screenshots/ui_library_settings.png) | ![Scene editor](docs/screenshots/ui_editor_save.png) |
 | **Playlists** | **Settings** |
 | ![Playlists](docs/screenshots/ui_playlists.png) | ![Settings](docs/screenshots/ui_settings.png) |
+| **Desktop icons** | **Nebula cursor vortex** |
+| ![Desktop icons](docs/screenshots/desktop_icons.png) | ![Nebula Shader vortex](docs/screenshots/nebula_swirl_mouse.png) |
 
 ## Features
 
@@ -25,12 +28,23 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
     media watchdog reloads the renderer if the WebKit/GStreamer pipeline stalls before playback starts.
   - **Images** — png, jpg, gif, webp, bmp, apng, avif, including animated GIFs.
   - **Web** — local HTML/JS/CSS wallpapers with Canvas 2D or real-time WebGL (Nebula Shader uses a
-    fragment shader; it falls back to Canvas 2D only when WebGL is unavailable).
+    fragment shader that twists the nebula into a spinning vortex under the cursor; it falls back to a
+    Canvas 2D renderer with matching cursor vortex rings only when WebGL is unavailable).
   - **Scenes** — a JSON scene format rendered by the built-in Canvas runtime: image, text, shape,
     particle and clock layers, float/sway/pulse/spin/orbit animations, mouse parallax, click ripples,
     `{hm}`/`{date}`/`{ampm}` tokens and `$setting` bindings for user-customizable colors/speeds.
 - **Desktop windows that stay behind your apps** on every monitor, with static preview overlay while
   loading, paused or stopped.
+- **Desktop icons** — with `desktop_icons` enabled (the default) LiveWall cleanly quits xfdesktop while
+  running and restores it on exit or when the setting is turned off. A DOM icon layer rendered above
+  every wallpaper kind lists visible files and folders from the XDG Desktop directory (detected via
+  `XDG_DESKTOP_DIR`, `user-dirs.dirs`/`xdg-user-dir`, then `~/Desktop`) plus **Home** and **Trash**
+  pseudo-items, sorted folders-first with themed GIO/GtkIconTheme icons and a built-in bitmap fallback.
+  Supports click selection, double-click / Enter to open (`xdg-open`), right-click context menu
+  (Open, Rename, Move to Trash, New Folder, Refresh), F2/Delete/Enter/Escape shortcuts, native Rename
+  and New Folder dialogs, safe move-to-trash, drag-and-drop of files/folders onto the desktop (copied
+  with unique names, never overwriting), and live `GFileMonitor` updates. Empty-desktop mouse input
+  still reaches the wallpaper, so parallax, ripples and interactive HTML pages keep working.
 - **Wallpaper browser** — dark GTK3 UI with live WebKit preview, search, type filters, real
   thumbnails, per-wallpaper controls (color picker + hex entry, sliders, switches, selects, text),
   monitor selector and one-click Apply. Per-wallpaper settings update the desktop and preview live.
@@ -54,8 +68,9 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 - **CLI + daemon** — the engine runs in the background and is controlled over a JSON-lines Unix
   socket; `livewall` auto-spawns it when needed. Scriptable commands cover everything the UI does
   (except the interactive editor, which also has `livewall scene save`).
-- **Settings** — hardware acceleration, mute video, frame-rate limit (15/30/60), auto-pause behavior,
-  screensaver timeout/playlist, and autostart at desktop login (writes an XDG autostart entry).
+- **Settings** — show desktop icons, hardware acceleration, mute video, frame-rate limit (15/30/60),
+  auto-pause behavior, screensaver timeout/playlist, and autostart at desktop login (writes an XDG
+  autostart entry).
 - **Original built-ins** — 7 wallpapers, all MIT licensed and generated procedurally or with ffmpeg:
 
 | Built-in | Type | Highlights |
@@ -63,7 +78,7 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | Aurora Drift | scene | SVG ribbons, stars, pulsing moon ring, parallax + click ripples |
 | Starlight Clock | scene | Analog + digital clock, star field, peaks, accent/speed settings |
 | Matrix Rain | web | Canvas 2D glyph rain with pointer spotlight, color + speed settings |
-| Nebula Shader | web | WebGL fractal plasma with mouse steering, color + speed settings |
+| Nebula Shader | web | WebGL fractal plasma with cursor-centred vortex; swirl strength/radius/spin, parallax, flow speed + accent colour settings |
 | Minimal Clock | web | Frosted glass clock, animated blobs, 12/24h, seconds, accent settings |
 | Chromatic Tide | video | 1280x720 looping H.264 gradient video |
 | Orbital Loop | image | Animated GIF gradient loop |
@@ -90,14 +105,14 @@ json-glib, libarchive, libwnck, XScreenSaver, X11, GdkPixbuf and Cairo.
 
 ```bash
 make compile          # builds build/livewall (CLI + daemon + UI) and build/livewall_tests
-make test             # C++ unit tests + Xvfb engine/CLI and UI/editor integration tests
+make test             # C++ unit tests + Xvfb engine/CLI, UI/editor and desktop-icon integration tests
 make smoke            # quick CLI/unit smoke check
 ./install.sh          # installs into ~/.local (use --prefix /usr/local or --prefix /usr for system-wide)
 livewall ui           # open the wallpaper browser (starts the engine daemon automatically)
 ```
 
 `install.sh` supports `--prefix PATH`, `--destdir DIR` (packaging) and `--uninstall`. `make dist`
-creates `dist/livewall-0.1.0.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
+creates `dist/livewall-0.2.0.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
 packages that release tarball for Arch (`makepkg` alongside the downloaded tarball).
 
 The engine keeps running when the browser window is closed. Use the tray-less CLI or reopen the UI:
@@ -156,6 +171,9 @@ livewall playlist create night --interval 60 --shuffle --items aurora-drift,star
 livewall playlist play night --monitor HDMI-1
 livewall setting set screensaver_enabled true
 livewall setting set screensaver_timeout 300
+livewall setting set desktop_icons false         # restore xfdesktop icons manually
+livewall set-wallpaper-setting nebula-shader swirl_strength 2.0
+livewall set-wallpaper-setting nebula-shader swirl_radius 0.35
 ```
 
 Monitor identifiers are stable connector names such as `DVI-I-1` or `HDMI-A-0` (from
@@ -259,17 +277,21 @@ src/
     playlists (rotation/shuffle), ipc (client protocol)
   engine/     GTK/WebKit engine + daemon:
     monitors (Gdk discovery + layout JSON), view (WallpaperView: WebKit + static overlay,
-    pause/stop, JS eval, snapshot), window (desktop/screensaver window), activity
-    (Wnck active/fullscreen + XScreenSaver idle), engine (assignments, timers, playlists,
-    screensaver, command dispatch, status), daemon (Gio Unix-socket JSON-lines server)
+    pause/stop, JS eval, snapshot, desktop-icon UserScript/message bridge, file-URI drops),
+    window (desktop/screensaver window + drag destination), desktop_icons (XDG Desktop scan,
+    GIO icon cache/fallback, rename/trash/new-folder/import actions, GFileMonitor, xfdesktop
+    detect/quit/restore), activity (Wnck active/fullscreen + XScreenSaver idle), engine
+    (assignments, timers, playlists, screensaver, icon broadcast/actions, command dispatch,
+    status), daemon (Gio Unix-socket JSON-lines server)
   ui/         GTK3 client: app shell/polling/drag-drop, library_view, playlists_view,
     editor_view, settings_share_view, widgets
   cli/        Single `livewall` binary: CLI commands, daemon entry (`run`/`_daemon`),
     auto-spawn, autostart, `ui` launcher
-  generated/  assets.inc (embedded runtime.js + style.css), produced at build time
+  generated/  assets.inc (embedded runtime.js + style.css + desktop-icons.js), produced at build time
 data/
   runtime.js  Scene runtime (also embedded into the binary)
   style.css   UI stylesheet (also embedded)
+  desktop-icons.js  Desktop icon layer runtime (injected as a UserScript, also embedded)
   wallpapers/ Built-in wallpapers and real preview thumbnails
   livewall.desktop
 assets/       livewall.svg icon
@@ -281,10 +303,23 @@ tests/        C++ unit tests + Python Xvfb integration harnesses
   `WebKitWebView` in an ephemeral `WebKitWebContext`. Wrappers for scene/video/image expose
   `__livewallSetPaused`, `__livewallSetMuted` and `__livewallDebug`; generic web wallpapers get a
   bootstrap user script providing `window.LIVEWALL_SETTINGS`, `window.livewall.on(...)` and fallback
-  hooks.
+  hooks. Built-in Nebula Shader is a GLSL fragment shader with a cursor-centred vortex warp (`uMouse`,
+  `uSwirlStrength`, `uSwirlRadius`, `uSwirlSpin`, `uParallax`) and adjustable settings for vortex
+  strength/radius/spin, mouse parallax, flow speed and accent colour.
 - **Desktop windows** — `Gdk.WindowTypeHint.DESKTOP`, keep-below, skip taskbar/pager, no focus, pinned
   to monitor geometry, with post-map geometry enforcement. Screensaver windows are normal keep-above
-  windows covering each monitor.
+  windows covering each monitor. Normal desktop windows accept `text/uri-list` drops and forward them
+  to the icon import path; screensaver and UI preview views never receive the icon overlay.
+- **Desktop icons** — `engine/desktop_icons` resolves the XDG Desktop directory, builds the JSON
+  payload, resolves icons through GIO content types + GtkIconTheme into a cache (with deterministic
+  Cairo-rendered PNG fallbacks), watches the directory with `GFileMonitor`, and handles validated
+  actions (rename rules reject empty, `/`, `.`, `..` and existing targets; new folders get unique
+  names; trash uses `g_file_trash` with a freedesktop home-trash fallback for system-internal mounts).
+  `data/desktop-icons.js` is injected at document start into desktop views only; it draws the grid and
+  context menu inside WebKit, sends actions over a script-message bridge, and only takes pointer events
+  on icons/menu so wallpaper mouse handlers keep working on empty desktop. The engine quits xfdesktop
+  when the setting is enabled and restores it on disable/exit, and reports `desktop_icons`,
+  `desktop_dir` and `desktop_item_count` in `livewall status`.
 - **Pause/stop** — scenes and wrappers freeze natively (requestAnimationFrame stops, video pauses,
   last frame stays visible); generic web pages are hidden and replaced by the static preview. `stop`
   destroys the web view for both and resumes by reloading.
@@ -301,16 +336,21 @@ tests/        C++ unit tests + Python Xvfb integration harnesses
 
 ```bash
 make unit                              # C++ unit tests only (fast, no X server)
-make test                              # unit + tests/test_engine.py + tests/test_ui.py on private Xvfb displays
+make test                              # unit + engine/CLI + UI/editor + desktop-icon Xvfb suites
 python3 tests/test_engine.py           # engine/CLI integration only (uses Xvfb :71, xdotool, xfwm4)
 python3 tests/test_ui.py               # UI/editor integration only (uses Xvfb :72, xdotool)
+dbus-run-session -- python3 tests/test_icons.py  # desktop icons (uses Xvfb :75, xdotool, xfwm4, xfdesktop)
 ```
 
-The integration tests start their own Xvfb displays and engine sandboxes with temporary config/data
-directories — they never touch the user's live desktop or configuration. They render every built-in
-and check frame diffs, drive real fullscreen windows for auto-pause, simulate mouse/keyboard input for
-the screensaver, click actual UI controls with `xdotool`, and assert on screenshots saved under
-`tests/artifacts/`. `make dist` produces the release source archive.
+The integration tests start their own Xvfb displays and engine sandboxes with temporary config/data/
+desktop directories — they never touch the user's live desktop or configuration. They render every
+built-in and check frame diffs, drive real fullscreen windows for auto-pause, simulate mouse/keyboard
+input for the screensaver, verify Nebula Shader's cursor vortex uniforms/pointer tracking/settings,
+click actual UI controls with `xdotool`, exercise desktop icon selection, context menus, native dialogs
+and keyboard shortcuts, drag real file URIs from a GTK drag source onto the desktop, verify live
+`GFileMonitor` updates, and run a real xfdesktop to test replace/restore/disable behaviour (the icon
+suite runs in a private D-Bus session so xfdesktop never touches the live session). Screenshots and
+artifacts are saved under `tests/artifacts/`. `make dist` produces the release source archive.
 
 ## Security notes & limitations
 
@@ -318,8 +358,11 @@ the screensaver, click actual UI controls with `xdotool`, and assert on screensh
   post-load navigation, uses an ephemeral WebKit context, and disables universal file access, but a
   web wallpaper is ordinary HTML/JS running with your user's privileges (like any browser page opened
   locally). Only import web wallpapers you trust.
-- **Desktop icons**: xfdesktop draws icons on its own desktop layer; LiveWall's desktop window covers
-  that layer while wallpapers are running. Launch apps from the panel/menu or a file manager.
+- **Desktop icons** are a LiveWall-implemented layer for XFCE-style desktops: it replaces `xfdesktop`
+  (quit + restore on exit/disable) while enabled. Icon placement is a fixed left-to-right column grid
+  (not free positioning), rubber-band multi-select and desktop-menu plugins from xfdesktop are not
+  implemented, and other desktop shells that do not use `xfdesktop` may need `desktop_icons` disabled
+  to avoid overlapping their own icon layer.
 - **Steam Workshop / Android / Windows features** are intentionally out of scope: sharing is via
   `.livewall` packages, there is no mobile app or Razer Chroma/iCUE integration, and there is no full
   3D model/scene editor. WebGL wallpapers cover real-time shader graphics.

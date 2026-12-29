@@ -1,5 +1,7 @@
 #include "window.h"
 
+#include "core/util.h"
+
 #include <gdk/gdkx.h>
 
 #include <algorithm>
@@ -9,6 +11,7 @@ namespace lw::engine {
 WallpaperWindow::WallpaperWindow(const Monitor& monitor, bool screensaver, bool hardware_acceleration, int max_fps,
                                  bool muted)
     : view_(true, hardware_acceleration, muted), monitor_(monitor), screensaver_(screensaver) {
+    view_.set_desktop_icons_allowed(!screensaver_);
     window_ = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_decorated(GTK_WINDOW(window_), FALSE);
     gtk_window_set_skip_taskbar_hint(GTK_WINDOW(window_), TRUE);
@@ -113,6 +116,43 @@ bool WallpaperWindow::visible() const { return window_ && gtk_widget_get_visible
 
 void WallpaperWindow::set_keep_above(bool above) {
     if (window_) gtk_window_set_keep_above(GTK_WINDOW(window_), above ? TRUE : FALSE);
+}
+
+void WallpaperWindow::set_drop_callback(DropCb cb) {
+    on_drop_ = std::move(cb);
+    if (screensaver_ || !window_) return;
+    GtkTargetEntry targets[] = {{const_cast<gchar*>("text/uri-list"), 0, 0}};
+    gtk_drag_dest_set(window_, GTK_DEST_DEFAULT_ALL, targets, G_N_ELEMENTS(targets), GDK_ACTION_COPY);
+    g_signal_connect(window_, "drag-data-received", G_CALLBACK(on_drag_data_received), this);
+    view_.set_drop_callback(on_drop_);
+}
+
+void WallpaperWindow::on_drag_data_received(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                                            GtkSelectionData* selection, guint info, guint time, gpointer data) {
+    (void)x;
+    (void)y;
+    (void)info;
+    auto* self = static_cast<WallpaperWindow*>(data);
+    std::vector<std::string> paths;
+    gchar** uris = gtk_selection_data_get_uris(selection);
+    for (int i = 0; uris && uris[i]; ++i) {
+        if (!starts_with(uris[i], "file://")) continue;
+        GError* err = nullptr;
+        gchar* filename = g_filename_from_uri(uris[i], nullptr, &err);
+        if (filename) {
+            paths.emplace_back(filename);
+            g_free(filename);
+        }
+        if (err) g_error_free(err);
+    }
+    if (uris) g_strfreev(uris);
+    bool accepted = false;
+    if (!paths.empty() && self && self->on_drop_) {
+        self->on_drop_(paths);
+        accepted = true;
+    }
+    gtk_drag_finish(context, accepted ? TRUE : FALSE, FALSE, time);
+    g_signal_stop_emission_by_name(widget, "drag-data-received");
 }
 
 JsonNode* WallpaperWindow::window_info_json() const {

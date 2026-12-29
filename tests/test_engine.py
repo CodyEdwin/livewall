@@ -476,6 +476,105 @@ class EngineTests(unittest.TestCase):
                 time.sleep(0.2)
             self.assertNotEqual(sb.cli("ping", check=False).returncode, 0, "auto-spawned engine did not quit")
 
+    def test_06_nebula_shader_mouse_vortex_and_settings(self):
+        """Nebula Shader: cursor-centred vortex uniforms, pointer tracking and adjustable settings."""
+        with Sandbox(DISPLAY, layout=ONE) as sb:
+            sb.apply("nebula-shader")
+
+            def nebula_frame(s):
+                w = s.get("windows", {}).get("main", {})
+                d = w.get("debug") or {}
+                return isinstance(d.get("settings"), dict) and d.get("frames", 0) > 0
+
+            st = sb.poll(lambda s: s["current"].get("main", {}).get("wallpaper") == "nebula-shader" and
+                         nebula_frame(s) and (s["windows"]["main"].get("debug") or {}).get("renderer") == "webgl",
+                         timeout=14, desc="nebula shader ready")
+            self.assertEqual(st["windows"]["main"]["errors"], [])
+            d = st["windows"]["main"]["debug"]
+            self.assertEqual(d["type"], "web")
+            self.assertEqual(d["renderer"], "webgl")
+            self.assertEqual(d["errors"], [])
+            self.assertTrue(d["vortex"]["uniforms"], f"vortex uniforms missing: {d}")
+            self.assertAlmostEqual(d["settings"]["swirl_strength"], 1.2, places=2)
+            self.assertAlmostEqual(d["settings"]["swirl_radius"], 0.26, places=2)
+            self.assertAlmostEqual(d["settings"]["swirl_spin"], 0.8, places=2)
+            self.assertAlmostEqual(d["settings"]["parallax"], 0.5, places=2)
+
+            # Moving the pointer updates the vortex centre (320,180 -> normalized 0.25, 0.75).
+            subprocess.run(["xdotool", "mousemove", "320", "180"], env=sb.env, check=True)
+
+            def pointer_near(s, nx, ny):
+                dd = (s["windows"]["main"].get("debug") or {})
+                p = dd.get("pointer") or {}
+                return bool(p.get("seen")) and abs(p.get("x", -1) - nx) < 0.03 and abs(p.get("y", -1) - ny) < 0.03
+
+            st = sb.poll(lambda s: pointer_near(s, 0.25, 0.75), timeout=5, desc="nebula pointer tracked at cursor")
+            d = st["windows"]["main"]["debug"]
+            self.assertAlmostEqual(d["swirl_center"]["x"], 320, delta=8)
+            self.assertAlmostEqual(d["swirl_center"]["y"], 180, delta=8)
+            self.assertAlmostEqual(d["swirl_center"]["radius"], 0.26 * 720, delta=8)
+
+            updates = [
+                ("swirl_strength", "2.4", "swirl_strength", 2.4),
+                ("swirl_radius", "0.42", "swirl_radius", 0.42),
+                ("swirl_spin", "1.6", "swirl_spin", 1.6),
+                ("parallax", "0.05", "parallax", 0.05),
+                ("speed", "1.8", "speed", 1.8),
+                ("color", "#22d3ee", "color", "#22d3ee"),
+            ]
+            for key, val, field, expected in updates:
+                with self.subTest(setting=key):
+                    sb.cli("set-wallpaper-setting", "nebula-shader", key, val)
+
+                    def applied(s, f=field, e=expected):
+                        dd = (s["windows"]["main"].get("debug") or {})
+                        sv = (dd.get("settings") or {})
+                        if f not in sv or dd.get("frames", 0) <= 0:
+                            return False
+                        if isinstance(e, str):
+                            return sv[f] == e
+                        return abs(float(sv[f]) - e) < 0.02
+
+                    st = sb.poll(applied, timeout=12, desc=f"nebula setting {key}={val} reaches shader")
+                    self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
+                    self.assertEqual(st["windows"]["main"]["errors"], [])
+
+            # Out-of-range values are clamped to the setting's declared range.
+            sb.cli("set-wallpaper-setting", "nebula-shader", "swirl_strength", "99")
+            st = sb.poll(lambda s: abs((((s["windows"]["main"].get("debug") or {}).get("settings") or {})
+                                         .get("swirl_strength", -1)) - 3.0) < 0.01 and nebula_frame(s),
+                         timeout=12, desc="nebula swirl_strength clamped to max 3")
+            self.assertEqual(st["wallpaper_settings"]["nebula-shader"]["swirl_strength"], 3.0)
+
+            def pointer_near(s, nx, ny):
+                dd = (s["windows"]["main"].get("debug") or {})
+                p = dd.get("pointer") or {}
+                return bool(p.get("seen")) and abs(p.get("x", -1) - nx) < 0.03 and abs(p.get("y", -1) - ny) < 0.03
+
+            subprocess.run(["xdotool", "mousemove", "960", "540"], env=sb.env, check=True)
+            st = sb.poll(lambda s: pointer_near(s, 0.75, 0.25), timeout=5, desc="nebula pointer moved to right")
+            d = st["windows"]["main"]["debug"]
+            self.assertAlmostEqual(d["swirl_center"]["x"], 960, delta=10)
+            self.assertAlmostEqual(d["swirl_center"]["y"], 540, delta=10)
+            a = sb.screenshot()
+            time.sleep(0.7)
+            b = sb.screenshot()
+            self.assertGreater(Sandbox.diff_ratio(a, b), 0.001, "nebula with cursor vortex did not animate")
+            ARTIFACTS.mkdir(exist_ok=True)
+            b.savev(str(ARTIFACTS / "nebula_swirl_mouse.png"), "png", [], [])
+
+            # With swirl disabled the shader still renders and tracks the pointer; screenshot kept for comparison.
+            sb.cli("set-wallpaper-setting", "nebula-shader", "swirl_strength", "0")
+            st = sb.poll(lambda s: abs((((s["windows"]["main"].get("debug") or {}).get("settings") or {})
+                                         .get("swirl_strength", -1))) < 0.01 and nebula_frame(s),
+                         timeout=12, desc="nebula swirl disabled")
+            subprocess.run(["xdotool", "mousemove", "960", "540"], env=sb.env, check=True)
+            st = sb.poll(lambda s: pointer_near(s, 0.75, 0.25), timeout=5, desc="nebula pointer tracked with swirl off")
+            time.sleep(0.6)
+            c = sb.screenshot()
+            c.savev(str(ARTIFACTS / "nebula_swirl_off.png"), "png", [], [])
+            self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
+
 
 if __name__ == "__main__":
     ARTIFACTS.mkdir(exist_ok=True)

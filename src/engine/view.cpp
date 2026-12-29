@@ -1,6 +1,8 @@
 #include "view.h"
 
 #include "core/render.h"
+#include "core/util.h"
+#include "generated/assets.inc"
 
 #include <cairo.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
@@ -171,13 +173,22 @@ WebKitWebView* WallpaperView::make_webview(const render::RenderSpec& spec) {
     GdkRGBA bg{0.02, 0.025, 0.04, 1.0};
     webkit_web_view_set_background_color(wv, &bg);
 
+    WebKitUserContentManager* ucm = webkit_web_view_get_user_content_manager(wv);
     if (!spec.bootstrap_js.empty()) {
         WebKitUserScript* us = webkit_user_script_new(spec.bootstrap_js.c_str(), WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
                                                       WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
-        WebKitUserContentManager* ucm = webkit_web_view_get_user_content_manager(wv);
         webkit_user_content_manager_add_script(ucm, us);
         webkit_user_script_unref(us);
     }
+    if (icons_allowed_) {
+        WebKitUserScript* ds = webkit_user_script_new(kDesktopIconsJs, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+                                                      WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
+        webkit_user_content_manager_add_script(ucm, ds);
+        webkit_user_script_unref(ds);
+        g_signal_connect(ucm, "script-message-received::livewallDesktop", G_CALLBACK(on_desktop_script_message), this);
+        webkit_user_content_manager_register_script_message_handler(ucm, "livewallDesktop");
+    }
+    if (on_drop_ && interactive_) configure_drop(wv);
     g_signal_connect(wv, "load-changed", G_CALLBACK(on_load_changed), this);
     g_signal_connect(wv, "load-failed", G_CALLBACK(on_load_failed), this);
     g_signal_connect(wv, "web-process-terminated", G_CALLBACK(on_process_terminated), this);
@@ -282,8 +293,10 @@ void WallpaperView::on_load_changed(WebKitWebView* wv, WebKitLoadEvent event, gp
             if (self->static_area_) gtk_widget_hide(self->static_area_);
             gtk_widget_show(GTK_WIDGET(wv));
             self->push_mute_js();
+            if (self->icons_allowed_) self->push_desktop_icons_js();
         } else if (self->mode_ == "paused") {
             self->apply_pause_now();
+            if (self->icons_allowed_) self->push_desktop_icons_js();
         }
         self->emit_ready();
     }
@@ -342,6 +355,77 @@ gboolean WallpaperView::on_script_dialog(WebKitWebView* wv, WebKitScriptDialog* 
     return TRUE;
 }
 
+void WallpaperView::on_desktop_script_message(WebKitUserContentManager* ucm, WebKitJavascriptResult* result,
+                                              gpointer data) {
+    (void)ucm;
+    auto* self = static_cast<WallpaperView*>(data);
+    if (!self || !result || !self->on_desktop_message_) return;
+    JSCValue* value = webkit_javascript_result_get_js_value(result);
+    if (!value) return;
+    gchar* text = jsc_value_to_string(value);
+    if (!text) return;
+    std::string msg = text;
+    g_free(text);
+    self->on_desktop_message_(msg);
+}
+
+void WallpaperView::set_desktop_icons(bool enabled, const std::string& payload_json) {
+    icons_enabled_ = enabled;
+    if (!payload_json.empty()) icons_payload_ = payload_json;
+    push_desktop_icons_js();
+}
+
+void WallpaperView::push_desktop_icons_js() {
+    if (!icons_allowed_ || !webview_) return;
+    if (icons_enabled_) {
+        run_js("window.__livewallDesktopIconsSet && window.__livewallDesktopIconsSet(true, " +
+               json_string_escape(icons_payload_) + ")");
+    } else {
+        run_js("window.__livewallDesktopIconsSet && window.__livewallDesktopIconsSet(false, null)");
+    }
+}
+
+void WallpaperView::configure_drop(WebKitWebView* wv) {
+    if (!wv) return;
+    GtkTargetEntry targets[] = {{const_cast<gchar*>("text/uri-list"), 0, 0}};
+    gtk_drag_dest_set(GTK_WIDGET(wv), GTK_DEST_DEFAULT_ALL, targets, G_N_ELEMENTS(targets), GDK_ACTION_COPY);
+    g_signal_connect(wv, "drag-data-received", G_CALLBACK(on_drag_data_received), this);
+}
+
+void WallpaperView::set_drop_callback(DropCb cb) {
+    on_drop_ = std::move(cb);
+    if (on_drop_ && interactive_ && webview_) configure_drop(webview_);
+}
+
+void WallpaperView::on_drag_data_received(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                                          GtkSelectionData* selection, guint info, guint time, gpointer data) {
+    (void)x;
+    (void)y;
+    (void)info;
+    auto* self = static_cast<WallpaperView*>(data);
+    std::vector<std::string> paths;
+    gchar** uris = gtk_selection_data_get_uris(selection);
+    for (int i = 0; uris && uris[i]; ++i) {
+        if (!starts_with(uris[i], "file://")) continue;
+        GError* err = nullptr;
+        gchar* filename = g_filename_from_uri(uris[i], nullptr, &err);
+        if (filename) {
+            paths.emplace_back(filename);
+            g_free(filename);
+        }
+        if (err) g_error_free(err);
+    }
+    if (uris) g_strfreev(uris);
+    bool accepted = false;
+    if (!paths.empty() && self && self->on_drop_) {
+        self->on_drop_(paths);
+        accepted = true;
+    }
+    gtk_drag_finish(context, accepted ? TRUE : FALSE, FALSE, time);
+    // Stop WebKit's default handler so dropped files never navigate the wallpaper page.
+    g_signal_stop_emission_by_name(widget, "drag-data-received");
+}
+
 void WallpaperView::run_js(const std::string& script, StringCb cb) {
     WebKitWebView* wv = webview_;
     if (!wv) {
@@ -385,7 +469,9 @@ void WallpaperView::run_js(const std::string& script, StringCb cb) {
 
 void WallpaperView::query_debug(StringCb cb) {
     StringCb forward = std::move(cb);
-    run_js("JSON.stringify(window.__livewallDebug ? window.__livewallDebug() : {type:'unknown'})",
+    run_js("(function(){var d=(window.__livewallDebug?window.__livewallDebug():{type:'unknown'});"
+           "if(window.__livewallDesktopIconsDebug){try{d.desktopIcons=window.__livewallDesktopIconsDebug();}catch(e){}}"
+           "return JSON.stringify(d);})()",
            [this, forward](const std::string& value) {
                if (!value.empty()) last_debug_json_ = value;
                if (forward) forward(value);

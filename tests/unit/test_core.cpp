@@ -96,7 +96,8 @@ LW_TEST(settings_validation) {
     Settings d = default_settings();
     LW_CHECK_EQ(d.pause_mode, std::string("fullscreen"));
     LW_CHECK_EQ(d.fps_limit, 60);
-    JDoc raw = parse(R"({"pause_mode":"any","pause_action":"stop","screensaver_enabled":true,"screensaver_timeout":60,"hardware_acceleration":false,"mute_video":false,"fps_limit":30,"screensaver_playlist":"screensaver","junk":1})");
+    LW_CHECK(d.desktop_icons);
+    JDoc raw = parse(R"({"pause_mode":"any","pause_action":"stop","screensaver_enabled":true,"screensaver_timeout":60,"hardware_acceleration":false,"mute_video":false,"fps_limit":30,"screensaver_playlist":"screensaver","desktop_icons":false,"junk":1})");
     Settings s = normalize_settings(raw.obj());
     LW_CHECK_EQ(s.pause_mode, std::string("any"));
     LW_CHECK_EQ(s.pause_action, std::string("stop"));
@@ -104,13 +105,17 @@ LW_TEST(settings_validation) {
     LW_CHECK_EQ(s.screensaver_timeout, 60);
     LW_CHECK(!s.hardware_acceleration);
     LW_CHECK_EQ(s.fps_limit, 30);
-    JDoc bad = parse(R"({"pause_mode":"x","pause_action":"nuke","screensaver_timeout":2,"fps_limit":47,"screensaver_enabled":"yes","screensaver_playlist":"Bad Id"})");
+    LW_CHECK(!s.desktop_icons);
+    JDoc om = settings_to_json(s);
+    LW_CHECK_EQ(jbool(om.obj(), "desktop_icons", true), false);
+    JDoc bad = parse(R"({"pause_mode":"x","pause_action":"nuke","screensaver_timeout":2,"fps_limit":47,"screensaver_enabled":"yes","screensaver_playlist":"Bad Id","desktop_icons":"no"})");
     Settings b = normalize_settings(bad.obj());
     LW_CHECK_EQ(b.pause_mode, std::string("fullscreen"));
     LW_CHECK_EQ(b.pause_action, std::string("pause"));
     LW_CHECK_EQ(b.screensaver_timeout, 300);
     LW_CHECK_EQ(b.fps_limit, 60);
     LW_CHECK_EQ(b.screensaver_playlist, std::string("screensaver"));
+    LW_CHECK(b.desktop_icons);
     JDoc emptybl = parse(R"({"screensaver_playlist":""})");
     LW_CHECK_EQ(normalize_settings(emptybl.obj()).screensaver_playlist, std::string(""));
 }
@@ -240,7 +245,7 @@ LW_TEST(state_store_persistence) {
         Store s;
         LW_CHECK(fs::exists(s.state_path));
         LW_CHECK_EQ(s.playlists().size(), std::size_t(2));
-        JDoc upd = parse(R"({"pause_mode":"never","pause_action":"stop","screensaver_timeout":45,"mute_video":false})");
+        JDoc upd = parse(R"({"pause_mode":"never","pause_action":"stop","screensaver_timeout":45,"mute_video":false,"desktop_icons":false})");
         s.update_settings(upd.obj());
         s.set_assignment("DVI-I-1", std::string("aurora-drift"), std::nullopt);
         SettingValue green = std::string("#00ffaa");
@@ -254,6 +259,7 @@ LW_TEST(state_store_persistence) {
         LW_CHECK_EQ(s.settings.pause_action, std::string("stop"));
         LW_CHECK_EQ(s.settings.screensaver_timeout, 45);
         LW_CHECK(!s.settings.mute_video);
+        LW_CHECK(!s.settings.desktop_icons);
         auto a = s.get_assignment("DVI-I-1");
         LW_CHECK(a.wallpaper && *a.wallpaper == "aurora-drift");
         LW_CHECK_EQ(s.stored_wallpaper_settings("aurora-drift").size(), std::size_t(1));

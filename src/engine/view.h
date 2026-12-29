@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace lw::engine {
 
@@ -20,6 +21,7 @@ public:
     using ReadyCb = std::function<void(WallpaperView*)>;
     using ErrorCb = std::function<void(WallpaperView*, const std::string&)>;
     using StringCb = std::function<void(const std::string&)>;
+    using DropCb = std::function<void(const std::vector<std::string>&)>;
 
     explicit WallpaperView(bool interactive = true, bool hardware_acceleration = true, bool muted = true);
     ~WallpaperView();
@@ -48,6 +50,13 @@ public:
     void query_debug(StringCb cb = {});
     void take_snapshot_png(StringCb cb);
 
+    // Desktop icon overlay (only injected when allowed, i.e. normal desktop windows).
+    void set_desktop_icons_allowed(bool allowed) { icons_allowed_ = allowed; }
+    void set_desktop_icons(bool enabled, const std::string& payload_json);
+    void set_desktop_message_callback(StringCb cb) { on_desktop_message_ = std::move(cb); }
+    // Drag-and-drop of file URIs onto the interactive desktop surface.
+    void set_drop_callback(DropCb cb);
+
     const std::string& mode() const { return mode_; }
     const std::string& last_debug_json() const { return last_debug_json_; }
     const std::vector<std::string>& errors() const { return errors_; }
@@ -71,6 +80,9 @@ private:
     bool interactive_ = true;
     bool hardware_acceleration_ = true;
     bool muted_ = true;
+    bool icons_allowed_ = false;
+    bool icons_enabled_ = false;
+    std::string icons_payload_ = "{\"items\":[]}";
     bool loading_ = false;
     bool loaded_ = false;
     bool ready_emitted_ = false;
@@ -84,6 +96,8 @@ private:
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     ReadyCb on_ready_;
     ErrorCb on_error_;
+    StringCb on_desktop_message_;
+    DropCb on_drop_;
 
     static WebKitWebContext* shared_context();
     WebKitWebView* make_webview(const render::RenderSpec& spec);
@@ -92,6 +106,8 @@ private:
     void fail(const std::string& message);
     void apply_pause_now();
     void push_mute_js();
+    void push_desktop_icons_js();
+    void configure_drop(WebKitWebView* wv);
 
     // GTK / WebKit C callbacks
     static gboolean on_static_draw(GtkWidget* widget, cairo_t* cr, gpointer data);
@@ -103,6 +119,9 @@ private:
                                      WebKitPolicyDecisionType type, gpointer data);
     static gboolean on_permission_request(WebKitWebView* wv, WebKitPermissionRequest* request, gpointer data);
     static gboolean on_script_dialog(WebKitWebView* wv, WebKitScriptDialog* dialog, gpointer data);
+    static void on_desktop_script_message(WebKitUserContentManager* ucm, WebKitJavascriptResult* result, gpointer data);
+    static void on_drag_data_received(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                                      GtkSelectionData* selection, guint info, guint time, gpointer data);
 };
 
 } // namespace lw::engine

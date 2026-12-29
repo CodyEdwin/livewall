@@ -4,6 +4,66 @@ All notable changes to LiveWall are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-29
+
+Desktop icons layer, Nebula Shader cursor vortex interaction and adjustable vortex settings.
+
+### Added
+
+- **Desktop icons (default on)** — `desktop_icons` setting in Settings, `livewall setting set
+  desktop_icons true|false`, engine status (`desktop_icons`, `desktop_dir`, `desktop_item_count`).
+  While enabled LiveWall cleanly quits a running xfdesktop and restores it on engine stop or when the
+  setting is turned off (no duplicate xfdesktop processes; a late-starting xfdesktop is also replaced).
+- **Desktop icon layer** rendered above every wallpaper kind (scene, video, animated GIF/image, Canvas,
+  WebGL and generic HTML): reads the XDG Desktop directory (`XDG_DESKTOP_DIR` / `user-dirs.dirs` /
+  `xdg-user-dir` / `~/Desktop`), lists non-hidden files/folders sorted folders-first then name (capped
+  at 200), and appends **Home** and **Trash** pseudo-items. Themed icons resolve through GIO content
+  types and GtkIconTheme with a cached Cairo-rendered PNG fallback; labels use two-line ellipsis.
+- **Desktop interactions**: single-click selection and hover highlight; double-click/Enter/Open
+  launches items through `xdg-open` (folder, file, `.desktop`, Home and `trash:///` targets); right-click
+  context menu (Open, Rename, Move to Trash, New Folder, Refresh, with item-appropriate entries);
+  keyboard F2 rename, Delete move-to-trash, Enter open, Escape close/clear; native GTK Rename and New
+  Folder dialogs; safe rename validation (rejects empty, `/`, `.`, `..`, control chars, existing
+  targets); unique new-folder naming; GIO `g_file_trash` with a freedesktop home-trash fallback for
+  system-internal mounts; and live `GFileMonitor` directory updates. Context menus and selection survive
+  background directory refreshes.
+- **Desktop drag-and-drop** — dropping files or folders (real `text/uri-list` Xdnd) onto the desktop
+  window copies them into the Desktop directory recursively, preserves unique names (never overwrites
+  existing items), rejects copying a folder that contains the Desktop, and refreshes the icon layer.
+- **Nebula Shader cursor vortex** — the WebGL fragment shader now bends space into a spinning vortex
+  centred on the pointer (radial falloff, twist, inward pull and vortex glow) in addition to parallax,
+  with the Canvas 2D fallback drawing pointer-centred glow and spiral rings. New per-wallpaper settings:
+  Vortex Swirl Strength (0–3), Vortex Radius (0.08–0.6), Vortex Spin Speed (0–2), Mouse Parallax
+  (0–1), alongside Flow Speed and Accent Color; pointer position is tracked and debug-reported.
+
+### Changed
+
+- Desktop wallpaper windows accept `text/uri-list` drops on both the WebKit view and the window (static
+  preview) surfaces; the icon overlay only captures pointer events on icons/menu so empty-desktop mouse
+  input, clicks and ripples still reach the wallpaper underneath.
+- The Settings page includes the desktop icons switch with concise help text so the window layout stays
+  compact.
+- Status JSON includes desktop icon details; window debug JSON now includes a `desktopIcons` snapshot.
+- Extended test harness with a per-sandbox `XDG_DESKTOP_DIR`, a private D-Bus run session for xfdesktop
+  tests, and a GTK drag-source helper.
+
+### Tests
+
+- 33 C++ unit tests (917 checks), including 9 new desktop-icon tests for scanning/sorting/hidden items/
+  symlinks/caps/payload JSON, icon resolution fallback and `.desktop` icons, rename validation, trash,
+  unique new folders, import copying, open targets/messages and XDG Desktop directory resolution.
+- Engine/CLI Xvfb suite (6 tests, including Nebula Shader vortex uniforms, pointer tracking, settings,
+  clamping and animation), UI/editor suite (6 tests, including the Settings desktop-icons switch),
+  and a new desktop-icons Xvfb suite (4 tests: icons rendered/animated over all wallpaper kinds,
+  selection/hover/wallpaper mouse interaction, context menus/native dialogs/keyboard/monitor/refresh,
+  real Xdnd drag-and-drop copy, and real xfdesktop quit/restore/toggle with no duplicates).
+
+### Security
+
+- Desktop actions only operate on items directly inside the configured Desktop directory; special
+  Home/Trash items cannot be renamed or trashed; import refuses self-containing folders and missing
+  sources; symlinks in dropped folders are copied as symlinks rather than followed.
+
 ## [0.1.0] - 2026-12-29
 
 First public release: a modular C++17 live wallpaper engine, browser, editor and

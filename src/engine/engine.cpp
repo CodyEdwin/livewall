@@ -75,6 +75,13 @@ void Engine::shutdown() {
     saver_windows_.clear();
     windows_.clear();
     screensaver_active_ = false;
+    icons_.set_change_callback({});
+    icons_.stop_monitor();
+    if (replaced_xfdesktop_) {
+        std::string err;
+        if (!xfdesktop_start(&err)) runtime_errors_.push_back("xfdesktop restore: " + err);
+        replaced_xfdesktop_ = false;
+    }
     started_ = false;
 }
 
@@ -82,6 +89,7 @@ void Engine::start() {
     if (started_) return;
     started_ = true;
     refresh_monitors();
+    apply_desktop_icons_setting();
     tick_source_ = g_timeout_add(200, on_tick_cb, this);
     activity_source_ = g_timeout_add(500, on_activity_cb, this);
     debug_source_ = g_timeout_add(400, on_debug_cb, this);
@@ -91,6 +99,56 @@ void Engine::start() {
         monitor_removed_handler_ = g_signal_connect(display, "monitor-removed", G_CALLBACK(on_gdk_monitor_signal), this);
     }
     refresh_activity();
+}
+
+void Engine::apply_desktop_icons_setting() {
+    if (!started_) return;
+    if (store_.settings.desktop_icons) {
+        icons_.set_change_callback([this] { on_desktop_icons_changed(); });
+        icons_.refresh();
+        icons_.start_monitor();
+        if (!replaced_xfdesktop_ && xfdesktop_is_running()) {
+            std::string err;
+            if (xfdesktop_quit(&err)) replaced_xfdesktop_ = true;
+            else runtime_errors_.push_back("xfdesktop quit: " + err);
+        }
+    } else {
+        icons_.set_change_callback({});
+        icons_.stop_monitor();
+        if (replaced_xfdesktop_) {
+            std::string err;
+            if (!xfdesktop_start(&err)) runtime_errors_.push_back("xfdesktop start: " + err);
+            replaced_xfdesktop_ = false;
+        }
+    }
+    push_desktop_icons();
+}
+
+void Engine::push_desktop_icons() {
+    bool enabled = store_.settings.desktop_icons;
+    const std::string payload = icons_.payload_json();
+    for (auto& [mid, win] : windows_) win->view().set_desktop_icons(enabled, payload);
+}
+
+void Engine::on_desktop_icons_changed() {
+    push_desktop_icons();
+    broadcast_state();
+}
+
+void Engine::handle_desktop_message(const std::string& message, GtkWindow* parent) {
+    if (!store_.settings.desktop_icons) return;
+    icons_.handle_message(message, parent);
+}
+
+void Engine::on_files_dropped(const std::vector<std::string>& paths) {
+    if (!store_.settings.desktop_icons) return;
+    std::vector<fs::path> sources;
+    sources.reserve(paths.size());
+    for (const auto& p : paths) sources.emplace_back(p);
+    std::vector<std::string> errors;
+    icons_.import_paths(sources, &errors);
+    for (const auto& e : errors) runtime_errors_.push_back("drop: " + e);
+    if (!errors.empty()) broadcast_state();
 }
 
 gboolean Engine::on_tick_cb(gpointer data) {
@@ -177,6 +235,19 @@ void Engine::debug_tick() {
         apply_pause_states();
     }
     for (auto& [mid, win] : saver_windows_) win->view().query_debug();
+    // If xfdesktop appears after startup (session autostart race or manual start),
+    // replace it while desktop icons are enabled so the two layers never stack.
+    if (started_ && store_.settings.desktop_icons && !replaced_xfdesktop_ && now - last_xfdesktop_try_ > 5.0 &&
+        xfdesktop_is_running()) {
+        last_xfdesktop_try_ = now;
+        std::string err;
+        if (xfdesktop_quit(&err)) {
+            replaced_xfdesktop_ = true;
+            broadcast_state();
+        } else {
+            runtime_errors_.push_back("xfdesktop quit: " + err);
+        }
+    }
 }
 
 void Engine::broadcast_state() const {
@@ -294,6 +365,11 @@ void Engine::refresh_monitors() {
         if (it == windows_.end()) {
             auto win = std::make_unique<WallpaperWindow>(m, false, store_.settings.hardware_acceleration,
                                                          store_.settings.fps_limit, store_.settings.mute_video);
+            auto* wptr = win.get();
+            win->view().set_desktop_message_callback([this, wptr](const std::string& msg) {
+                handle_desktop_message(msg, wptr ? wptr->gtk_window() : nullptr);
+            });
+            win->set_drop_callback([this](const std::vector<std::string>& paths) { on_files_dropped(paths); });
             windows_[m.id] = std::move(win);
             Assignment a = ensure_assignment(m);
             if (a.playlist) {
@@ -307,6 +383,7 @@ void Engine::refresh_monitors() {
             display_monitor(m.id);
         }
     }
+    push_desktop_icons();
     apply_pause_states();
 }
 
@@ -620,6 +697,7 @@ void Engine::op_update_settings(JsonObject* req, JsonObject* reply) {
     Settings old = store_.settings;
     Settings neu = store_.update_settings(changes);
     bool recreate = old.hardware_acceleration != neu.hardware_acceleration || old.fps_limit != neu.fps_limit;
+    bool icons_changed = old.desktop_icons != neu.desktop_icons;
     if (old.mute_video != neu.mute_video) {
         for (auto& [mid, win] : windows_) win->view().set_muted(neu.mute_video);
         for (auto& [mid, win] : saver_windows_) win->view().set_muted(neu.mute_video);
@@ -629,6 +707,7 @@ void Engine::op_update_settings(JsonObject* req, JsonObject* reply) {
     } else {
         refresh_activity();
     }
+    if (icons_changed) apply_desktop_icons_setting();
     j_set_node(reply, "settings", settings_to_json(store_.settings).release());
 }
 
@@ -873,6 +952,16 @@ JDoc Engine::status_json() const {
     JsonNode* pls = playlists_to_json(store_.playlists()).release();
     j_set_node(o, "playlists", pls);
     j_set_node(o, "settings", settings_to_json(store_.settings).release());
+
+    JsonNode* di = jn_object();
+    JsonObject* dio = json_node_get_object(di);
+    j_set_bool(dio, "enabled", store_.settings.desktop_icons);
+    j_set_string(dio, "dir", icons_.dir().string());
+    j_set_int(dio, "count", static_cast<int64_t>(icons_.items().size()));
+    j_set_bool(dio, "replaced_xfdesktop", replaced_xfdesktop_);
+    j_set_node(o, "desktop_icons", di);
+    j_set_string(o, "desktop_dir", icons_.dir().string());
+    j_set_int(o, "desktop_item_count", static_cast<int64_t>(icons_.items().size()));
 
     JsonNode* wss = jn_object();
     JsonObject* wso = json_node_get_object(wss);

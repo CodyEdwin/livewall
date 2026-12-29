@@ -6,7 +6,9 @@
 
 #include <gtk/gtk.h>
 
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace lw::engine {
 
@@ -29,11 +31,16 @@ public:
     JsonNode* window_info_json() const;
     void set_keep_above(bool above);
 
+    // Drag-and-drop of file URIs onto the desktop window (desktop windows only).
+    using DropCb = std::function<void(const std::vector<std::string>&)>;
+    void set_drop_callback(DropCb cb);
+
 private:
     GtkWidget* window_ = nullptr;
     WallpaperView view_;
     Monitor monitor_;
     bool screensaver_ = false;
+    DropCb on_drop_;
 
     void apply_geometry(bool initial);
     void schedule_enforce(unsigned delay_ms);
@@ -41,6 +48,8 @@ private:
     static gboolean on_map(GtkWidget* widget, GdkEvent* event, gpointer data);
     static gboolean on_enforce_timeout(gpointer data);
     static void on_enforce_unref(gpointer data);
+    static void on_drag_data_received(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                                      GtkSelectionData* selection, guint info, guint time, gpointer data);
 };
 
 } // namespace lw::engine

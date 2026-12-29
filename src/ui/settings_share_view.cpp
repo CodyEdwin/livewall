@@ -147,6 +147,10 @@ GtkWidget* App::build_settings_page() {
     set_autostart = gtk_switch_new();
     add_row("Start engine with desktop session", set_autostart, "Writes ~/.config/autostart/livewall.desktop so wallpapers start at login.");
 
+    set_desktop_icons = gtk_switch_new();
+    add_row("Show desktop icons", set_desktop_icons,
+            "Replaces xfdesktop while running; draws Desktop files, Home and Trash.");
+
     GtkWidget* actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget* save = mk_button("Save Settings", "primary-button");
     connect_simple(G_OBJECT(save), "clicked", [this]() { settings_save(); });
@@ -155,8 +159,9 @@ GtkWidget* App::build_settings_page() {
     gtk_box_pack_start(GTK_BOX(page), actions, FALSE, FALSE, 0);
 
     GtkWidget* note = mk_label(
-        "Tip: desktop icons from xfdesktop are covered by the live wallpaper layer. "
-        "Use the application launcher or your file manager if you need desktop icons.", "hint");
+        "Desktop icons are drawn by LiveWall itself: single-click selects, double-click opens, right-click shows actions, "
+        "F2 renames and Delete moves to Trash. Files can be dropped onto the desktop from a file manager. "
+        "When LiveWall stops, xfdesktop is restored automatically.", "hint");
     gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(note), 100);
     gtk_widget_set_margin_top(note, 6);
@@ -175,6 +180,7 @@ void App::settings_load_controls() {
     gtk_switch_set_active(GTK_SWITCH(set_mute), s.mute_video);
     combo_set_id_or_first(set_fps, std::to_string(s.fps_limit));
     gtk_switch_set_active(GTK_SWITCH(set_autostart), s.autostart || fs::is_regular_file(paths::autostart_file()));
+    gtk_switch_set_active(GTK_SWITCH(set_desktop_icons), s.desktop_icons);
 
     gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(set_saver_playlist));
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(set_saver_playlist), "__all__", "All installed wallpapers (shuffled)");
@@ -200,6 +206,7 @@ void App::settings_save() {
     v = gtk_combo_box_get_active_id(GTK_COMBO_BOX(set_fps));
     if (v) s.fps_limit = std::atoi(v);
     s.autostart = gtk_switch_get_active(GTK_SWITCH(set_autostart)) ? true : false;
+    s.desktop_icons = gtk_switch_get_active(GTK_SWITCH(set_desktop_icons)) ? true : false;
     JDoc sd = settings_to_json(s);
     std::string req = "{\"cmd\":\"update_settings\",\"settings\":" + sd.dump(false) + "}";
     JDoc out;

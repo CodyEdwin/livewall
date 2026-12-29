@@ -103,6 +103,9 @@ class Sandbox:
             "LIBGL_ALWAYS_SOFTWARE": "1",
             "WEBKIT_DISABLE_DMABUF_RENDERER": "1",
         })
+        self.desktop = self.tmp / "Desktop"
+        self.desktop.mkdir(parents=True, exist_ok=True)
+        base["XDG_DESKTOP_DIR"] = str(self.desktop)
         self.base_env = base
         (self.tmp / "xdg-run").mkdir(parents=True, exist_ok=True)
 

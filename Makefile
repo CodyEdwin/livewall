@@ -23,6 +23,9 @@ APP_OBJS := $(patsubst src/%.cpp,$(OBJ)/%.o,$(APP_SRCS))
 UNIT_SRCS := $(wildcard tests/unit/*.cpp)
 UNIT_OBJS := $(patsubst tests/unit/%.cpp,$(OBJ)/tests/unit/%.o,$(UNIT_SRCS))
 CORE_OBJS := $(patsubst src/%.cpp,$(OBJ)/%.o,$(CORE_SRCS))
+# Engine modules with display-independent logic are linked into the unit binary.
+UNIT_ENGINE_SRCS := src/engine/desktop_icons.cpp
+UNIT_ENGINE_OBJS := $(patsubst src/%.cpp,$(OBJ)/%.o,$(UNIT_ENGINE_SRCS))
 
 .PHONY: all compile test unit smoke dist install uninstall clean
 
@@ -40,15 +43,15 @@ $(OBJ)/%.o: src/%.cpp src/generated/assets.inc
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/livewall_tests: $(UNIT_OBJS) $(CORE_OBJS)
+$(BUILD)/livewall_tests: $(UNIT_OBJS) $(CORE_OBJS) $(UNIT_ENGINE_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(UNIT_OBJS) $(CORE_OBJS) -o $@ $(PKG_LIBS) $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $(UNIT_OBJS) $(CORE_OBJS) $(UNIT_ENGINE_OBJS) -o $@ $(PKG_LIBS) $(LDFLAGS)
 
 $(OBJ)/tests/unit/%.o: tests/unit/%.cpp src/generated/assets.inc
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-src/generated/assets.inc: data/runtime.js data/style.css scripts/embed_assets.py
+src/generated/assets.inc: data/runtime.js data/style.css data/desktop-icons.js scripts/embed_assets.py
 	python3 scripts/embed_assets.py
 
 unit: $(BUILD)/livewall_tests

@@ -72,6 +72,7 @@ struct Settings {
     bool mute_video = true;
     int fps_limit = 60;
     bool autostart = false;
+    bool desktop_icons = true;
 };
 
 struct State {

@@ -474,16 +474,18 @@ Settings normalize_settings(JsonObject* raw) {
     if (pm == "fullscreen" || pm == "any" || pm == "never") s.pause_mode = pm;
     std::string pa = jstr(raw, "pause_action");
     if (pa == "pause" || pa == "stop") s.pause_action = pa;
-    auto get_bool = [&](const char* k, bool def) {
-        if (!jhas(raw, k)) return def;
+    for (const char* k : {"screensaver_enabled", "hardware_acceleration", "mute_video", "autostart", "desktop_icons"}) {
+        if (!jhas(raw, k)) continue;
         JsonNode* n = json_object_get_member(raw, k);
-        if (n && JSON_NODE_HOLDS_VALUE(n) && json_node_get_value_type(n) == G_TYPE_BOOLEAN) return static_cast<bool>(json_node_get_boolean(n));
-        return def;
-    };
-    s.screensaver_enabled = get_bool("screensaver_enabled", s.screensaver_enabled);
-    s.hardware_acceleration = get_bool("hardware_acceleration", s.hardware_acceleration);
-    s.mute_video = get_bool("mute_video", s.mute_video);
-    s.autostart = get_bool("autostart", s.autostart);
+        if (n && JSON_NODE_HOLDS_VALUE(n) && json_node_get_value_type(n) == G_TYPE_BOOLEAN) {
+            bool b = json_node_get_boolean(n);
+            if (std::string(k) == "screensaver_enabled") s.screensaver_enabled = b;
+            else if (std::string(k) == "hardware_acceleration") s.hardware_acceleration = b;
+            else if (std::string(k) == "mute_video") s.mute_video = b;
+            else if (std::string(k) == "autostart") s.autostart = b;
+            else s.desktop_icons = b;
+        }
+    }
     double timeout = 0;
     if (is_number_node(json_object_get_member(raw, "screensaver_timeout"), &timeout) && timeout >= 5 && timeout <= 86400)
         s.screensaver_timeout = static_cast<int>(timeout);
@@ -505,6 +507,7 @@ void settings_to_object(const Settings& s, JsonObject* out) {
     j_set_bool(out, "mute_video", s.mute_video);
     j_set_int(out, "fps_limit", s.fps_limit);
     j_set_bool(out, "autostart", s.autostart);
+    j_set_bool(out, "desktop_icons", s.desktop_icons);
 }
 
 JDoc settings_to_json(const Settings& s) {
