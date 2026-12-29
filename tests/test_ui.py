@@ -90,6 +90,24 @@ def pixbuf_stats(path):
     return w, h, len(colors), lum / max(1, count) / 3.0
 
 
+def crop_diff_ratio(a, b, x, y, w, h, threshold=24):
+    pa, pb = a.get_pixels(), b.get_pixels()
+    na, nb = a.get_n_channels(), b.get_n_channels()
+    sa, sb_ = a.get_rowstride(), b.get_rowstride()
+    width, height = a.get_width(), a.get_height()
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(width, x + w), min(height, y + h)
+    changed = total = 0
+    for yy in range(y0, y1):
+        ra, rb = yy * sa, yy * sb_
+        for xx in range(x0, x1):
+            ia, ib = ra + xx * na, rb + xx * nb
+            total += 1
+            if abs(pa[ia] - pb[ib]) + abs(pa[ia + 1] - pb[ib + 1]) + abs(pa[ia + 2] - pb[ib + 2]) > threshold:
+                changed += 1
+    return changed / max(1, total)
+
+
 def debug_ready(st, monitor="main"):
     w = st.get("windows", {}).get(monitor)
     if not w or not w.get("loaded") or not w.get("debug"):
@@ -154,15 +172,21 @@ class UiTests(unittest.TestCase):
             proc = start_ui(sb, "library", shot2, 12500)
             wait_ui_window(sb)
             time.sleep(1.8)
-            click(sb, 120, 510)             # Starlight Clock card (third row)
+            click(sb, 560, 510)             # Starlight Clock card (third row, third column)
             time.sleep(1.8)
-            click(sb, 885, 474)             # hex entry next to the accent colour button
+            # Scroll the detail panel so both settings are visible.
+            subprocess.run(["xdotool", "mousemove", "1000", "500"], env=sb.env, check=True)
+            for _ in range(6):
+                subprocess.run(["xdotool", "click", "5"], env=sb.env, check=True)
+                time.sleep(0.12)
+            time.sleep(0.6)
+            click(sb, 840, 479)             # hex entry next to the accent colour button
             time.sleep(0.3)
             type_keys(sb, "ctrl+a")
             type_text(sb, "#22dd88")
             type_keys(sb, "Return")
             time.sleep(1.4)
-            click(sb, 1048, 558)            # near the right end of Star Drift Speed scale
+            click(sb, 1048, 555)            # near the right end of Star Drift Speed scale
             time.sleep(1.1)
             click(sb, 1044, 614)            # Apply Wallpaper
             time.sleep(1.2)
@@ -245,7 +269,7 @@ class UiTests(unittest.TestCase):
             proc = start_ui(sb, "library", shot_b, 17000)
             wait_ui_window(sb)
             time.sleep(2.0)
-            click(sb, 120, 510)             # Starlight Clock card
+            click(sb, 560, 510)             # Starlight Clock card
             time.sleep(1.6)
             click(sb, 813, 654)             # Edit Scene (loads a copy into the Editor tab)
             time.sleep(3.2)                 # editor loads assets + live preview
@@ -306,6 +330,53 @@ class UiTests(unittest.TestCase):
             saved = json.loads((sb.tmp / "cfg" / "settings.json").read_text())
             self.assertTrue(saved.get("desktop_icons", False))
             self.assertTrue(shot.is_file() and shot.stat().st_size > 15000)
+
+
+    def test_05_library_detail_scrolls_many_settings(self):
+        """c10: wallpapers with many controls scroll inside the detail panel without growing the window."""
+        with Sandbox(DISPLAY, layout=ONE) as sb:
+            shot_a = ARTIFACTS / "ui_library_scroll_before.png"
+            shot_b = ARTIFACTS / "ui_library_scroll_after.png"
+            proc = start_ui(sb, "library", shot_a, 12000)
+            wait_ui_window(sb)
+            time.sleep(2.0)
+            r = subprocess.run(["xdotool", "search", "--name", "LiveWall - Live Desktop Wallpapers"], env=sb.env,
+                               capture_output=True, text=True, check=True)
+            wid = r.stdout.strip().splitlines()[0]
+            geom = subprocess.run(["xdotool", "getwindowgeometry", "--shell", wid], env=sb.env, capture_output=True,
+                                  text=True, check=True).stdout
+            vals = dict(line.split("=", 1) for line in geom.strip().splitlines() if "=" in line)
+            self.assertLessEqual(int(vals["WIDTH"]), 1200, f"UI window too wide: {vals}")
+            self.assertLessEqual(int(vals["HEIGHT"]), 720, f"UI window too tall: {vals}")
+            click(sb, 335, 390)             # Nebula Shader card (6 adjustable settings)
+            time.sleep(1.5)
+            before = sb.screenshot()
+            before.savev(str(ARTIFACTS / "ui_library_scroll_before.png"), "png", [], [])
+            # Scroll down inside the detail panel; the pointer sits over the settings area.
+            subprocess.run(["xdotool", "mousemove", "1000", "540"], env=sb.env, check=True)
+            for _ in range(5):
+                subprocess.run(["xdotool", "click", "5"], env=sb.env, check=True)
+                time.sleep(0.12)
+            time.sleep(0.6)
+            after = sb.screenshot()
+            after.savev(str(ARTIFACTS / "ui_library_scroll_after.png"), "png", [], [])
+            # Settings area visibly scrolled; no slider value changed while wheeling.
+            panel_diff = crop_diff_ratio(before, after, 845, 100, 330, 480)
+            self.assertGreater(panel_diff, 0.01, "detail panel did not scroll")
+            self.assertEqual(sb.status().get("wallpaper_settings", {}).get("nebula-shader", {}), {},
+                             "scrolling over a settings slider changed a value")
+            # Apply button stays pinned at the bottom of the panel and still works.
+            apply_drop = crop_diff_ratio(before, after, 975, 580, 150, 40)
+            self.assertLess(apply_drop, 0.02, "Apply button moved while scrolling the settings")
+            click(sb, 1047, 600)            # Apply Wallpaper
+            time.sleep(1.0)
+            rc, out, err = finish_ui(proc)
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(err, "", err)
+            sb.poll(lambda s: s["current"].get("main", {}).get("wallpaper") == "nebula-shader", timeout=8,
+                    desc="Nebula applied after scrolling settings panel")
+            self.assertTrue(shot_a.is_file() and shot_a.stat().st_size > 15000)
+            self.assertTrue(shot_b.is_file() and shot_b.stat().st_size > 15000)
 
 
 if __name__ == "__main__":

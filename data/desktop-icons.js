@@ -9,6 +9,7 @@
   var state = {
     enabled: false,
     dir: '',
+    inset: { top: 0, left: 0, right: 0, bottom: 0 },
     items: [],
     selectedId: null,
     selectedKey: null,
@@ -125,6 +126,14 @@
     }
     root.style.display = 'block';
     var grid = state.grid;
+    // Keep icons clear of XFCE panels/docks reported through the EWMH work area.
+    var ins = state.inset || {};
+    var base = 14;
+    var padTop = base + Math.max(0, Number(ins.top) || 0);
+    var padRight = base + Math.max(0, Number(ins.right) || 0);
+    var padBottom = base + Math.max(0, Number(ins.bottom) || 0);
+    var padLeft = base + Math.max(0, Number(ins.left) || 0);
+    grid.style.setProperty('padding', padTop + 'px ' + padRight + 'px ' + padBottom + 'px ' + padLeft + 'px', 'important');
     grid.innerHTML = '';
     for (var i = 0; i < state.items.length; i++) {
       let item = state.items[i];
@@ -380,6 +389,7 @@
     if (!enabled) {
       state.enabled = false;
       state.dir = '';
+      state.inset = { top: 0, left: 0, right: 0, bottom: 0 };
       state.items = [];
       state.selectedId = null;
       state.selectedKey = null;
@@ -393,6 +403,11 @@
     }
     state.enabled = true;
     state.dir = (data && data.dir) || '';
+    var di = (data && data.inset) || {};
+    state.inset = {
+      top: Math.max(0, Number(di.top) || 0), left: Math.max(0, Number(di.left) || 0),
+      right: Math.max(0, Number(di.right) || 0), bottom: Math.max(0, Number(di.bottom) || 0)
+    };
     state.items = (data && Array.isArray(data.items)) ? data.items : [];
     // Keep selection across automatic directory refreshes by path.
     state.selectedId = null;
@@ -456,6 +471,7 @@
     return {
       enabled: state.enabled,
       dir: state.dir,
+      inset: state.inset,
       visible: !!(state.root && state.root.parentNode && state.root.style.display !== 'none'),
       count: state.items.length,
       selectedId: state.selectedId,

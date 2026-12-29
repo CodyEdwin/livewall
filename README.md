@@ -20,6 +20,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | ![Playlists](docs/screenshots/ui_playlists.png) | ![Settings](docs/screenshots/ui_settings.png) |
 | **Desktop icons** | **Nebula cursor vortex** |
 | ![Desktop icons](docs/screenshots/desktop_icons.png) | ![Nebula Shader vortex](docs/screenshots/nebula_swirl_mouse.png) |
+| **Solar System** | **Simple Clock** |
+| ![Solar System](docs/screenshots/solar_system.png) | LiveWall's built-in low-memory clock-only wallpaper |
 
 ## Features
 
@@ -27,16 +29,19 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
   - **Video** — mp4, webm, mkv, mov, m4v, avi, wmv, flv (H.264 sample included). A
     media watchdog reloads the renderer if the WebKit/GStreamer pipeline stalls before playback starts.
   - **Images** — png, jpg, gif, webp, bmp, apng, avif, including animated GIFs.
-  - **Web** — local HTML/JS/CSS wallpapers with Canvas 2D or real-time WebGL (Nebula Shader uses a
-    fragment shader that twists the nebula into a spinning vortex under the cursor; it falls back to a
-    Canvas 2D renderer with matching cursor vortex rings only when WebGL is unavailable).
+  - **Web** — local HTML/JS/CSS wallpapers with DOM, Canvas 2D or real-time WebGL. Nebula Shader uses
+    a fragment shader that twists the nebula into a spinning vortex under the cursor (with a Canvas 2D
+    fallback), Solar System runs a Canvas 2D physics simulation, and Simple Clock is a tiny DOM-only
+    clock for the lowest possible memory/CPU footprint.
   - **Scenes** — a JSON scene format rendered by the built-in Canvas runtime: image, text, shape,
     particle and clock layers, float/sway/pulse/spin/orbit animations, mouse parallax, click ripples,
     `{hm}`/`{date}`/`{ampm}` tokens and `$setting` bindings for user-customizable colors/speeds.
 - **Desktop windows that stay behind your apps** on every monitor, with static preview overlay while
   loading, paused or stopped.
 - **Desktop icons** — with `desktop_icons` enabled (the default) LiveWall cleanly quits xfdesktop while
-  running and restores it on exit or when the setting is turned off. A DOM icon layer rendered above
+  running and restores it on exit or when the setting is turned off. The icon grid is padded using the
+  EWMH `_NET_WORKAREA` so XFCE panels/taskbars (top, bottom or side) never cover the first row/column,
+  and updates live if a panel appears or moves. A DOM icon layer rendered above
   every wallpaper kind lists visible files and folders from the XDG Desktop directory (detected via
   `XDG_DESKTOP_DIR`, `user-dirs.dirs`/`xdg-user-dir`, then `~/Desktop`) plus **Home** and **Trash**
   pseudo-items, sorted folders-first with themed GIO/GtkIconTheme icons and a built-in bitmap fallback.
@@ -45,9 +50,10 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
   and New Folder dialogs, safe move-to-trash, drag-and-drop of files/folders onto the desktop (copied
   with unique names, never overwriting), and live `GFileMonitor` updates. Empty-desktop mouse input
   still reaches the wallpaper, so parallax, ripples and interactive HTML pages keep working.
-- **Wallpaper browser** — dark GTK3 UI with live WebKit preview, search, type filters, real
-  thumbnails, per-wallpaper controls (color picker + hex entry, sliders, switches, selects, text),
-  monitor selector and one-click Apply. Per-wallpaper settings update the desktop and preview live.
+- **Wallpaper browser** — dark GTK3 1180×690 UI with live WebKit preview, search, type filters, real
+  thumbnails, per-wallpaper controls (color picker + hex entry, sliders, switches, selects, text) in a
+  scrollable detail panel so wallpapers with many settings (Nebula, Solar System) never enlarge the
+  window, monitor selector and one-click Apply. Inactive-tab previews are unloaded to save UI memory.
 - **Playlists** — ordered items, rotation interval, shuffle without immediate repeats, per-monitor
   playback, next/previous, and persistence across engine restarts. Two default playlists are seeded:
   *Default Mix* and *Screensaver*.
@@ -71,7 +77,7 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 - **Settings** — show desktop icons, hardware acceleration, mute video, frame-rate limit (15/30/60),
   auto-pause behavior, screensaver timeout/playlist, and autostart at desktop login (writes an XDG
   autostart entry).
-- **Original built-ins** — 7 wallpapers, all MIT licensed and generated procedurally or with ffmpeg:
+- **Original built-ins** — 9 wallpapers, all MIT licensed and generated procedurally or with ffmpeg:
 
 | Built-in | Type | Highlights |
 | --- | --- | --- |
@@ -79,6 +85,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | Starlight Clock | scene | Analog + digital clock, star field, peaks, accent/speed settings |
 | Matrix Rain | web | Canvas 2D glyph rain with pointer spotlight, color + speed settings |
 | Nebula Shader | web | WebGL fractal plasma with cursor-centred vortex; swirl strength/radius/spin, parallax, flow speed + accent colour settings |
+| Solar System | web | Symplectic N-body Newtonian gravity with real masses/elements, nine planets + 14 moons, Saturn rings, asteroid belt, hover info; customizable speed, gravity, planet size, spacing, moons/orbits/labels/belt |
+| Simple Clock | web | Low-memory clock-only wallpaper: big digital time/date, DOM updates once per second, no canvas/WebGL/images/animations; accent, seconds, 24h and date settings |
 | Minimal Clock | web | Frosted glass clock, animated blobs, 12/24h, seconds, accent settings |
 | Chromatic Tide | video | 1280x720 looping H.264 gradient video |
 | Orbital Loop | image | Animated GIF gradient loop |
@@ -112,7 +120,7 @@ livewall ui           # open the wallpaper browser (starts the engine daemon aut
 ```
 
 `install.sh` supports `--prefix PATH`, `--destdir DIR` (packaging) and `--uninstall`. `make dist`
-creates `dist/livewall-0.2.0.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
+creates `dist/livewall-0.2.1.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
 packages that release tarball for Arch (`makepkg` alongside the downloaded tarball).
 
 The engine keeps running when the browser window is closed. Use the tray-less CLI or reopen the UI:
@@ -346,7 +354,9 @@ The integration tests start their own Xvfb displays and engine sandboxes with te
 desktop directories — they never touch the user's live desktop or configuration. They render every
 built-in and check frame diffs, drive real fullscreen windows for auto-pause, simulate mouse/keyboard
 input for the screensaver, verify Nebula Shader's cursor vortex uniforms/pointer tracking/settings,
-click actual UI controls with `xdotool`, exercise desktop icon selection, context menus, native dialogs
+Solar System's N-body bodies/moons/settings/clamping, Simple Clock rendering, panel-inset icon padding
+via `_NET_WORKAREA`, click actual UI controls with `xdotool`, exercise the scrollable detail panel,
+desktop icon selection, context menus, native dialogs
 and keyboard shortcuts, drag real file URIs from a GTK drag source onto the desktop, verify live
 `GFileMonitor` updates, and run a real xfdesktop to test replace/restore/disable behaviour (the icon
 suite runs in a private D-Bus session so xfdesktop never touches the live session). Screenshots and
@@ -371,7 +381,11 @@ artifacts are saved under `tests/artifacts/`. `make dist` produces the release s
 - **X11 only** — tested on XFCE/X11; DPMS/compositor-specific tricks are not used, and behaviour can
   vary with other window managers that treat `_NET_WM_WINDOW_TYPE_DESKTOP` differently.
 - Animations run inside WebKit; on machines without GPU acceleration WebGL fallbacks or lower FPS
-  limits are recommended (Settings → Hardware acceleration / Max animation frame rate).
+  limits are recommended (Settings → Hardware acceleration / Max animation frame rate). When Hardware
+  acceleration is off, LiveWall keeps EGL on Mesa software rendering so GPU-vendor compiler libraries
+  (e.g. NVIDIA EGL/gpucomp, ~100 MB) are not loaded into every process; WebKit processes also run with
+  a document-viewer cache model and bounded memory-pressure settings. For the lightest setup choose
+  Simple Clock and disable unused tabs/previews.
 
 ## License
 

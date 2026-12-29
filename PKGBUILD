@@ -1,6 +1,6 @@
 # Maintainer: Cody Edwin <codyedwin@users.noreply.github.com>
 pkgname=livewall
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Live desktop wallpapers and desktop icons for Linux/X11: video, web/WebGL, interactive scenes, editor and playlists"
 arch=('any')
@@ -10,7 +10,7 @@ depends=('gtk3' 'webkit2gtk-4.1' 'json-glib' 'libarchive' 'libwnck3' 'libxss' 'l
 makedepends=('gcc' 'pkgconf')
 options=('!strip')
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('013edb4006f2faba831e59257ccd7dfaeecffe39193914bd93f4e946f656b4a1')
+sha256sums=('3e0075ce429dda9216b515b7a40c7105d4697b77b1a1596d9356c43b5c4e6a5a')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"

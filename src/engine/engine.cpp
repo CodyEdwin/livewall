@@ -126,8 +126,12 @@ void Engine::apply_desktop_icons_setting() {
 
 void Engine::push_desktop_icons() {
     bool enabled = store_.settings.desktop_icons;
-    const std::string payload = icons_.payload_json();
-    for (auto& [mid, win] : windows_) win->view().set_desktop_icons(enabled, payload);
+    for (auto& [mid, win] : windows_) {
+        const Monitor& m = win->monitor();
+        ScreenInsets inset = workarea_insets_for_monitor(m.x, m.y, m.width, m.height);
+        win->view().set_desktop_icons(enabled, icons_.payload_json_with_insets(inset));
+    }
+    workarea_sig_ = workarea_signature();
 }
 
 void Engine::on_desktop_icons_changed() {
@@ -235,6 +239,15 @@ void Engine::debug_tick() {
         apply_pause_states();
     }
     for (auto& [mid, win] : saver_windows_) win->view().query_debug();
+    // Panels/docks may map after the engine at login (or the user may resize/move
+    // them): refresh icon padding when the EWMH work area changes.
+    if (started_ && store_.settings.desktop_icons) {
+        std::string sig = workarea_signature();
+        if (sig != workarea_sig_) {
+            workarea_sig_ = sig;
+            push_desktop_icons();
+        }
+    }
     // If xfdesktop appears after startup (session autostart race or manual start),
     // replace it while desktop icons are enabled so the two layers never stack.
     if (started_ && store_.settings.desktop_icons && !replaced_xfdesktop_ && now - last_xfdesktop_try_ > 5.0 &&
@@ -327,7 +340,9 @@ void Engine::apply_pause_states() {
     for (auto& [mid, win] : windows_) {
         if (screensaver_active_) {
             if (win->visible()) gtk_widget_hide(win->widget());
-            win->view().pause("pause");
+            // Free normal wallpaper renderers while the screensaver covers the
+            // desktop; resume() reloads them when the screensaver exits.
+            win->view().pause("stop");
         } else {
             if (!win->visible()) win->show();
             if (user_paused_) win->view().pause("pause");

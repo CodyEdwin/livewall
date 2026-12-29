@@ -387,9 +387,32 @@ int cmd_autostart(const std::vector<std::string>& args) {
     return 0;
 }
 
+// When hardware acceleration is disabled, keep GL/EGL on Mesa's software
+// vendor instead of loading the GPU vendor's EGL/compiler stack into every
+// LiveWall process (saves ~100 MB PSS on NVIDIA systems).
+void configure_software_gl_from_settings() {
+    if (std::getenv("__EGL_VENDOR_LIBRARY_FILENAMES")) return;
+    bool hw = true;
+    std::string text;
+    if (read_file(paths::config_dir() / "settings.json", text, 1024 * 1024)) {
+        try {
+            JDoc d = JDoc::parse(text, "settings");
+            hw = jbool(d.obj(), "hardware_acceleration", true);
+        } catch (const std::exception&) {
+        }
+    }
+    if (hw) return;
+    static const char* kMesa = "/usr/share/glvnd/egl_vendor.d/50_mesa.json";
+    if (fs::is_regular_file(kMesa)) g_setenv("__EGL_VENDOR_LIBRARY_FILENAMES", kMesa, FALSE);
+    if (!g_getenv("LIBGL_ALWAYS_SOFTWARE")) g_setenv("LIBGL_ALWAYS_SOFTWARE", "1", FALSE);
+    if (!g_getenv("WEBKIT_DISABLE_DMABUF_RENDERER")) g_setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", FALSE);
+    if (!g_getenv("WEBKIT_DISABLE_COMPOSITING_MODE")) g_setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", FALSE);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
+    configure_software_gl_from_settings();
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv[i]);
     if (args.empty()) {

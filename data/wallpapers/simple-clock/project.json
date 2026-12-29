@@ -1,0 +1,17 @@
+{
+  "id": "simple-clock",
+  "title": "Simple Clock",
+  "type": "web",
+  "entry": "index.html",
+  "thumbnail": "preview.png",
+  "author": "LiveWall",
+  "description": "An ultra-lightweight clock wallpaper: just a big digital time and date on a plain dark background. No WebGL, canvas, images or animation loops; the DOM updates once per second to keep CPU and memory use low.",
+  "tags": ["web", "clock", "minimal", "low-memory", "digital"],
+  "version": 1,
+  "settings": [
+    {"key": "color", "type": "color", "label": "Text Accent", "default": "#e8ecff"},
+    {"key": "show_seconds", "type": "bool", "label": "Show Seconds", "default": true},
+    {"key": "use_24h", "type": "bool", "label": "24-Hour Clock", "default": false},
+    {"key": "show_date", "type": "bool", "label": "Show Date", "default": true}
+  ]
+}

@@ -65,6 +65,7 @@ private:
     DesktopIcons icons_;
     bool replaced_xfdesktop_ = false;
     double last_xfdesktop_try_ = -1e9;
+    std::string workarea_sig_;
     std::vector<Monitor> monitors_;
     std::map<std::string, std::unique_ptr<WallpaperWindow>> windows_;
     std::map<std::string, std::unique_ptr<WallpaperWindow>> saver_windows_;

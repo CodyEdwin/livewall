@@ -193,6 +193,10 @@ void App::set_status(const std::string& msg, int kind) {
 void App::switch_tab(const std::string& tab) {
     if (!stack) return;
     if (!gtk_stack_get_child_by_name(GTK_STACK(stack), tab.c_str())) return;
+    // Tear down hidden WebKit previews: each live preview has a full web page
+    // renderer behind it, so keeping inactive tabs loaded doubles UI memory.
+    if (current_tab == "library" && tab != "library" && preview) preview->shutdown();
+    if (current_tab == "editor" && tab != "editor" && ed_preview) ed_preview->shutdown();
     current_tab = tab;
     gtk_stack_set_visible_child_name(GTK_STACK(stack), tab.c_str());
     for (auto& [id, btn] : nav_buttons) set_class(btn, "active", id == tab);
@@ -206,6 +210,7 @@ void App::switch_tab(const std::string& tab) {
         settings_load_controls();
     } else if (tab == "editor") {
         editor_ensure_initialized();
+        editor_refresh_preview_now();
     }
 }
 

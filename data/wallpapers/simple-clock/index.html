@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Simple Clock</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070b14;color:var(--accent,#e8ecff);font-family:"Inter","DejaVu Sans",system-ui,sans-serif;}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;}
+#time{font-size:clamp(64px,17vw,250px);font-weight:800;letter-spacing:0.02em;line-height:0.95;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 8px 40px rgba(0,0,0,0.5);}
+#time .sec{font-size:0.32em;font-weight:600;opacity:0.78;vertical-align:super;margin-left:0.18em;letter-spacing:0.08em;}
+#time .ampm{font-size:0.24em;font-weight:700;opacity:0.65;margin-left:0.22em;letter-spacing:0.12em;}
+#date{font-size:clamp(14px,2.1vw,26px);font-weight:500;letter-spacing:0.08em;text-align:center;color:var(--accent,#e8ecff);opacity:0.68;}
+</style></head><body>
+<div id="wrap"><div id="time">--:--</div><div id="date"></div></div>
+<script>
+(function () {
+  'use strict';
+  var S = window.LIVEWALL_SETTINGS || {};
+  var accent = (typeof S.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(S.color)) ? S.color : '#e8ecff';
+  var showSeconds = S.show_seconds !== false;
+  var use24 = S.use_24h === true;
+  var showDate = S.show_date !== false;
+  document.documentElement.style.setProperty('--accent', accent);
+  var tEl = document.getElementById('time');
+  var dEl = document.getElementById('date');
+  var frames = 0, paused = false, timer = 0;
+  var errors = [];
+  var weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function render(now) {
+    timer = 0;
+    if (paused) return;
+    var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    var suffix = '';
+    if (!use24) {
+      suffix = '<span class="ampm">' + (h >= 12 ? 'PM' : 'AM') + '</span>';
+      h = h % 12; if (h === 0) h = 12;
+    }
+    var html = pad(h) + ':' + pad(m);
+    if (showSeconds) html += '<span class="sec">' + pad(s) + '</span>';
+    tEl.innerHTML = html + suffix;
+    if (showDate) {
+      dEl.textContent = weekdays[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+      dEl.style.display = 'block';
+    } else {
+      dEl.style.display = 'none';
+    }
+    frames++;
+    // Align to the next second tick instead of running a 60 fps animation loop.
+    var delay = 1000 - now.getMilliseconds() + 5;
+    timer = window.setTimeout(function () { render(new Date()); }, delay);
+  }
+
+  function start() {
+    if (timer) { window.clearTimeout(timer); timer = 0; }
+    if (!paused) render(new Date());
+  }
+
+  window.addEventListener('livewall:pause', function () {
+    paused = true;
+    if (timer) { window.clearTimeout(timer); timer = 0; }
+  });
+  window.addEventListener('livewall:resume', function () {
+    paused = false;
+    start();
+  });
+  window.__livewallSetPaused = function (p) {
+    paused = !!p;
+    if (paused) { if (timer) { window.clearTimeout(timer); timer = 0; } }
+    else start();
+    return paused;
+  };
+  window.__livewallSetMuted = function (m) { return true; };
+  window.__livewallDebug = function () {
+    return { type: 'web', renderer: 'dom', frames: frames, paused: paused, errors: errors.slice(), lightweight: true };
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script></body></html>

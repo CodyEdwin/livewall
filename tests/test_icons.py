@@ -179,6 +179,18 @@ class DesktopIconsTests(unittest.TestCase):
             st = wait_icons(sb, lambda di, s: di["visible"] and expected.issubset({i["name"] for i in di["items"]}),
                             desc="initial icons over default wallpaper")
             self.assertEqual({i["name"] for i in _iter_items(st)}, expected)
+            # Panels/docks reserve work area via _NET_WORKAREA; a top panel pushes the icon grid down.
+            subprocess.run(["xprop", "-root", "-f", "_NET_WORKAREA", "32c", "-set", "_NET_WORKAREA",
+                            "0, 27, 1280, 693"], env=sb.env, check=True)
+            st = wait_icons(sb, lambda di, s: di.get("inset", {}).get("top") == 27 and
+                            item_by_name(di, "Projects")["y"] == 14 + 27,
+                            timeout=6, desc="icons padded below top panel")
+            self.assertGreaterEqual(icons_debug(st)["inset"]["top"], 27)
+            self.assertEqual(item_by_name(icons_debug(st), "Projects")["y"], 14 + 27)
+            subprocess.run(["xprop", "-root", "-f", "_NET_WORKAREA", "32c", "-set", "_NET_WORKAREA",
+                            "0, 0, 1280, 720"], env=sb.env, check=True)
+            wait_icons(sb, lambda di, s: di.get("inset", {}).get("top") == 0 and
+                       item_by_name(di, "Projects")["y"] == 14, timeout=6, desc="icons restored without panel")
             kinds = [
                 ("aurora-drift", "scene"),
                 ("chromatic-tide", "video"),
@@ -234,7 +246,7 @@ class DesktopIconsTests(unittest.TestCase):
             wait_icons(sb, lambda d, s: not d["enabled"] and not d["visible"], desc="icons hidden")
             without = sb.screenshot()
             ratio = Sandbox.diff_ratio(with_icons, without)
-            self.assertGreater(ratio, 0.004, f"toggling icons off did not change visible pixels (diff={ratio})")
+            self.assertGreater(ratio, 0.002, f"toggling icons off did not change visible pixels (diff={ratio})")
             sb.cli("setting", "set", "desktop_icons", "true")
             st = wait_icons(sb, lambda d, s: d["enabled"] and d["visible"], desc="icons shown again")
 

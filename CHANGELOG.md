@@ -4,6 +4,48 @@ All notable changes to LiveWall are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-29
+
+Bug fixes, memory reductions, a lightweight clock wallpaper and an interactive Solar System.
+
+### Added
+
+- **Simple Clock** built-in wallpaper: clock-only DOM page (big time + date on a plain dark
+  background) that updates once per second with no canvas, WebGL, images or animation loops;
+  settings for text accent, seconds, 24-hour clock and date.
+- **Solar System** built-in wallpaper: symplectic N-body Newtonian gravity in AU/years with real
+  planetary masses and orbital elements (Sun, Mercury–Neptune, Pluto) plus 14 moons, Saturn's rings,
+  asteroid belt, starfield, glowing Sun, orbit paths, hover planet info and optional labels.
+  Settings: Simulation Speed, Gravity Strength, Planet Size, Orbit Spacing (compact log scale /
+  wide / realistic), Show Moons, Show Orbit Paths, Show Planet Labels, Asteroid Belt.
+
+### Fixed
+
+- **Wallpaper detail/settings panel now scrolls** for wallpapers with many settings (Nebula Shader,
+  Solar System) instead of pushing the UI window past the screen height; the window stays compact
+  (1180×690) and Apply/Export/Edit/Delete remain pinned at the bottom.
+- **Desktop icons respect XFCE panels/taskbars**: the icon grid adds EWMH `_NET_WORKAREA` insets
+  (top/left/right/bottom), refreshes when panels appear or change, and never starts underneath a
+  top panel.
+- **Memory reductions across the app**:
+  - In software mode (`hardware_acceleration = false`) LiveWall keeps EGL on Mesa's software vendor
+    and disables DMABUF/compositing, avoiding loading GPU-vendor EGL/compiler libraries (about
+    100 MB PSS per process on NVIDIA systems).
+  - WebKit context uses document-viewer cache model, bounded memory-pressure settings, and disables
+    page cache, local storage, offline cache, WebAudio/media stack for non-media wallpapers, WebRTC,
+    encrypted media and capture devices.
+  - UI releases hidden tab WebKit previews (library preview when leaving Installed, editor preview
+    when leaving Editor) and reloads them on return.
+  - Entering the screensaver now stops/destroys normal wallpaper renderers instead of only pausing
+    them, freeing their memory until the screensaver exits.
+  - Wheel over a setting slider scrolls the settings panel instead of accidentally changing values.
+
+### Tests
+
+- Added Solar System engine test (N-body model, 10 bodies, 14 moons, time advancement, animation,
+  all settings live-applied and clamping), Simple Clock builtin coverage, desktop icon top-panel inset
+  test via `_NET_WORKAREA`, and UI detail scroll/window-size test.
+
 ## [0.2.0] - 2026-12-29
 
 Desktop icons layer, Nebula Shader cursor vortex interaction and adjustable vortex settings.

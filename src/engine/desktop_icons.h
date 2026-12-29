@@ -28,6 +28,14 @@ struct DesktopResult {
     std::string message;
 };
 
+// Space reserved on each edge of a monitor by desktop panels/docks (EWMH work area).
+struct ScreenInsets {
+    int top = 0;
+    int left = 0;
+    int right = 0;
+    int bottom = 0;
+};
+
 class DesktopIcons {
 public:
     explicit DesktopIcons(const fs::path& desktop_dir = {});
@@ -42,6 +50,7 @@ public:
     const std::vector<DesktopItem>& items() const { return items_; }
     const DesktopItem* find_by_id(int id) const;
     const std::string& payload_json() const { return payload_; }
+    std::string payload_json_with_insets(const ScreenInsets& inset) const;
 
     // Marker which on_change_ callbacks tell apart "just refreshed because the
     // filesystem changed" from an explicit refresh requested by the engine.
@@ -79,11 +88,16 @@ private:
     GFileMonitor* monitor_ = nullptr;
     guint debounce_source_ = 0;
 
-    std::string build_payload() const;
+    std::string build_payload(int top = 0, int left = 0, int right = 0, int bottom = 0) const;
     static void on_dir_changed(GFileMonitor* monitor, GFile* file, GFile* other, GFileMonitorEvent event, gpointer data);
     static gboolean on_debounce(gpointer data);
     static void show_error_dialog(GtkWindow* parent, const std::string& title, const std::string& message);
 };
+
+// EWMH _NET_WORKAREA helpers: insets reserved by panels/docks for one monitor,
+// and a signature string used to detect work-area changes while running.
+ScreenInsets workarea_insets_for_monitor(int mon_x, int mon_y, int mon_width, int mon_height);
+std::string workarea_signature();
 
 // xfdesktop lifecycle (XFCE_DESKTOP_WINDOW root property, `xfdesktop --quit`).
 bool xfdesktop_is_running();

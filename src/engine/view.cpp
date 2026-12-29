@@ -37,7 +37,23 @@ cairo_status_t png_stream_write(void* closure, const unsigned char* data, unsign
 
 WebKitWebContext* WallpaperView::shared_context() {
     static WebKitWebContext* ctx = nullptr;
-    if (!ctx) ctx = webkit_web_context_new_ephemeral();
+    if (!ctx) {
+        // Memory-trimming defaults for wallpaper pages: no resource cache, and a
+        // bounded WebProcess heap that releases memory above its thresholds.
+        WebKitMemoryPressureSettings* mp = webkit_memory_pressure_settings_new();
+        webkit_memory_pressure_settings_set_memory_limit(mp, 256);
+        webkit_memory_pressure_settings_set_conservative_threshold(mp, 0.45);
+        webkit_memory_pressure_settings_set_strict_threshold(mp, 0.70);
+        webkit_memory_pressure_settings_set_kill_threshold(mp, 0.0);
+        webkit_memory_pressure_settings_set_poll_interval(mp, 5.0);
+        webkit_website_data_manager_set_memory_pressure_settings(mp);
+        WebKitWebsiteDataManager* dm = webkit_website_data_manager_new_ephemeral();
+        ctx = WEBKIT_WEB_CONTEXT(g_object_new(WEBKIT_TYPE_WEB_CONTEXT, "website-data-manager", dm,
+                                              "memory-pressure-settings", mp, nullptr));
+        g_object_unref(dm);
+        webkit_memory_pressure_settings_free(mp);
+        webkit_web_context_set_cache_model(ctx, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
+    }
     return ctx;
 }
 
@@ -154,8 +170,9 @@ WebKitWebView* WallpaperView::make_webview(const render::RenderSpec& spec) {
     WebKitWebView* wv = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", shared_context(), "is-muted",
                                                      muted_ ? TRUE : FALSE, nullptr));
     WebKitSettings* s = webkit_web_view_get_settings(wv);
+    bool needs_media = (spec.kind == "video" || spec.kind == "web");
     webkit_settings_set_enable_javascript(s, TRUE);
-    webkit_settings_set_enable_media(s, TRUE);
+    webkit_settings_set_enable_media(s, needs_media ? TRUE : FALSE);
     webkit_settings_set_media_playback_requires_user_gesture(s, FALSE);
     webkit_settings_set_media_playback_allows_inline(s, TRUE);
     webkit_settings_set_allow_file_access_from_file_urls(s, TRUE);
@@ -163,11 +180,18 @@ WebKitWebView* WallpaperView::make_webview(const render::RenderSpec& spec) {
     webkit_settings_set_javascript_can_open_windows_automatically(s, FALSE);
     webkit_settings_set_enable_developer_extras(s, FALSE);
     webkit_settings_set_enable_smooth_scrolling(s, FALSE);
+    webkit_settings_set_enable_page_cache(s, FALSE);
+    webkit_settings_set_enable_html5_local_storage(s, FALSE);
+    webkit_settings_set_enable_html5_database(s, FALSE);
     webkit_settings_set_enable_webgl(s, TRUE);
-    webkit_settings_set_enable_webaudio(s, TRUE);
+    webkit_settings_set_enable_webaudio(s, needs_media ? TRUE : FALSE);
     webkit_settings_set_javascript_can_access_clipboard(s, FALSE);
     webkit_settings_set_enable_media_stream(s, FALSE);
-    webkit_settings_set_enable_mediasource(s, TRUE);
+    webkit_settings_set_enable_mediasource(s, needs_media ? TRUE : FALSE);
+    webkit_settings_set_enable_encrypted_media(s, FALSE);
+    webkit_settings_set_enable_media_capabilities(s, FALSE);
+    webkit_settings_set_enable_webrtc(s, FALSE);
+    webkit_settings_set_enable_mock_capture_devices(s, FALSE);
     webkit_settings_set_hardware_acceleration_policy(
         s, hardware_acceleration_ ? WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS : WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
     GdkRGBA bg{0.02, 0.025, 0.04, 1.0};

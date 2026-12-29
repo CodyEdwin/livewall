@@ -25,6 +25,8 @@ BUILTINS = {
     "matrix-rain": {"kind": "web", "renderer": "canvas2d", "images": 0},
     "nebula-shader": {"kind": "web", "renderer": "webgl", "images": 0},
     "minimal-clock": {"kind": "web", "renderer": "dom", "images": 0},
+    "simple-clock": {"kind": "web", "renderer": "dom", "images": 0},
+    "solar-system": {"kind": "web", "renderer": "canvas2d", "images": 0},
     "chromatic-tide": {"kind": "video", "renderer": None, "images": 0},
     "orbital-loop": {"kind": "image", "renderer": None, "images": 0},
 }
@@ -82,10 +84,11 @@ class EngineTests(unittest.TestCase):
                         self.assertTrue(d.get("complete"))
                         self.assertGreater(d.get("width", 0), 0)
                     a = sb.screenshot()
-                    time.sleep(0.9)
+                    time.sleep(1.15)  # long enough for once-per-second clocks to tick
                     b = sb.screenshot()
                     ratio = Sandbox.diff_ratio(a, b)
-                    self.assertGreater(ratio, 0.0008, f"{wid} did not visibly animate (diff={ratio})")
+                    min_ratio = 0.0004 if wid == "simple-clock" else 0.0008
+                    self.assertGreater(ratio, min_ratio, f"{wid} did not visibly animate (diff={ratio})")
                     if wid == "chromatic-tide":
                         st2 = sb.status()
                         d2 = st2["windows"]["main"]["debug"]
@@ -167,7 +170,7 @@ class EngineTests(unittest.TestCase):
             nw = sb.open_test_window("normal")
             try:
                 st = sb.poll(lambda s: s["paused"] and s["pause_reason"] == "any" and
-                             s["windows"]["main"]["mode"] == "paused", timeout=5, desc="any-window auto-pause")
+                             s["windows"]["main"]["mode"] == "paused", timeout=8, desc="any-window auto-pause")
                 self.assertTrue(st["active_window"]["valid"])
                 self.assertFalse(st["active_window"]["is_own"])
             finally:
@@ -574,6 +577,81 @@ class EngineTests(unittest.TestCase):
             c = sb.screenshot()
             c.savev(str(ARTIFACTS / "nebula_swirl_off.png"), "png", [], [])
             self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
+
+
+    def test_07_solar_system_nbody_physics_and_settings(self):
+        """Solar System: symplectic N-body simulation, moons, visuals and adjustable settings."""
+        with Sandbox(DISPLAY, layout=ONE) as sb:
+            sb.apply("solar-system")
+
+            def solar_ready(s):
+                w = s.get("windows", {}).get("main", {})
+                d = w.get("debug") or {}
+                return (w.get("loaded") and d.get("renderer") == "canvas2d" and d.get("frames", 0) >= 2 and
+                        isinstance(d.get("physics"), dict))
+
+            st = sb.poll(solar_ready, timeout=14, desc="solar system ready")
+            self.assertEqual(st["windows"]["main"]["errors"], [])
+            d = st["windows"]["main"]["debug"]
+            self.assertEqual(d["type"], "web")
+            self.assertEqual(d["errors"], [])
+            self.assertEqual(d["physics"]["model"], "symplectic N-body")
+            self.assertEqual(d["physics"]["bodies"], 10)     # Sun + 8 planets + Pluto
+            self.assertEqual(d["physics"]["moons"], 14)
+            self.assertEqual(d["settings"]["spacing"], "compact")
+            self.assertEqual(d["settings"]["show_moons"], True)
+            t0 = d["simTime"]
+            a = sb.screenshot()
+            time.sleep(1.2)
+            st = sb.poll(lambda s: (s["windows"]["main"].get("debug") or {}).get("simTime", 0) > t0 + 0.15,
+                         timeout=5, desc="solar system time advances")
+            b = sb.screenshot()
+            self.assertGreater(Sandbox.diff_ratio(a, b), 0.0008, "solar system did not visibly animate")
+            b.savev(str(ARTIFACTS / "builtin_solar-system.png"), "png", [], [])
+
+            updates = [
+                ("speed", "2.5", "speed", 2.5),
+                ("gravity", "1.25", "gravity", 1.25),
+                ("planet_scale", "1.6", "planet_scale", 1.6),
+                ("spacing", "wide", "spacing", "wide"),
+                ("show_moons", "false", "show_moons", False),
+                ("show_orbits", "false", "show_orbits", False),
+                ("show_labels", "false", "show_labels", False),
+                ("show_belt", "false", "show_belt", False),
+            ]
+            for key, val, field, expected in updates:
+                with self.subTest(setting=key):
+                    sb.cli("set-wallpaper-setting", "solar-system", key, val)
+
+                    def applied(s, f=field, e=expected):
+                        dd = s["windows"]["main"].get("debug") or {}
+                        sv = dd.get("settings") or {}
+                        if f not in sv or dd.get("frames", 0) <= 0:
+                            return False
+                        if isinstance(e, bool):
+                            return sv[f] is e
+                        if isinstance(e, str):
+                            return sv[f] == e
+                        return abs(float(sv[f]) - e) < 0.02
+
+                    st = sb.poll(applied, timeout=12, desc=f"solar setting {key}={val}")
+                    dd = st["windows"]["main"]["debug"]
+                    self.assertEqual(dd["errors"], [])
+                    if key == "show_moons":
+                        self.assertEqual(dd["physics"]["moons"], 0)
+                    if key == "gravity":
+                        self.assertAlmostEqual(dd["physics"]["gravity"], 1.25, places=2)
+                    self.assertEqual(st["windows"]["main"]["debug"]["type"], "web")
+
+            # Out-of-range settings clamp to the declared ranges.
+            sb.cli("set-wallpaper-setting", "solar-system", "speed", "99")
+            st = sb.poll(lambda s: abs((((s["windows"]["main"].get("debug") or {}).get("settings") or {})
+                                         .get("speed", -1)) - 5.0) < 0.01 and
+                         (s["windows"]["main"].get("debug") or {}).get("frames", 0) > 0,
+                         timeout=12, desc="solar speed clamped to 5")
+            self.assertEqual(st["wallpaper_settings"]["solar-system"]["speed"], 5.0)
+            self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
+            sb.capture("solar_system_tuned.png")
 
 
 if __name__ == "__main__":

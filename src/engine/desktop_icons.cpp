@@ -265,6 +265,43 @@ bool window_prop_mapped(Display* dpy, Window win) {
     return attr.map_state == IsViewable;
 }
 
+struct WorkAreaRect {
+    long x = 0, y = 0, w = 0, h = 0;
+    bool valid = false;
+};
+
+WorkAreaRect read_workarea() {
+    WorkAreaRect out;
+    Display* dpy = XOpenDisplay(nullptr);
+    if (!dpy) return out;
+    Atom atom = XInternAtom(dpy, "_NET_WORKAREA", True);
+    Atom cardinal = XInternAtom(dpy, "CARDINAL", True);
+    if (atom == None || cardinal == None) {
+        XCloseDisplay(dpy);
+        return out;
+    }
+    Atom actual = None;
+    int format = 0;
+    unsigned long nitems = 0, after = 0;
+    unsigned char* data = nullptr;
+    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), atom, 0, 4, False, cardinal, &actual, &format, &nitems,
+                           &after, &data) == Success &&
+        data) {
+        if (format == 32 && nitems >= 4) {
+            unsigned long vals[4] = {0, 0, 0, 0};
+            std::memcpy(vals, data, sizeof(unsigned long) * 4);
+            out.x = static_cast<long>(vals[0]);
+            out.y = static_cast<long>(vals[1]);
+            out.w = static_cast<long>(vals[2]);
+            out.h = static_cast<long>(vals[3]);
+            out.valid = out.w > 0 && out.h > 0;
+        }
+        XFree(data);
+    }
+    XCloseDisplay(dpy);
+    return out;
+}
+
 Window xfdesktop_window() {
     Display* dpy = XOpenDisplay(nullptr);
     if (!dpy) return 0;
@@ -544,9 +581,15 @@ const DesktopItem* DesktopIcons::find_by_id(int id) const {
     return nullptr;
 }
 
-std::string DesktopIcons::build_payload() const {
+std::string DesktopIcons::payload_json_with_insets(const ScreenInsets& inset) const {
+    return build_payload(inset.top, inset.left, inset.right, inset.bottom);
+}
+
+std::string DesktopIcons::build_payload(int top, int left, int right, int bottom) const {
     std::ostringstream os;
-    os << "{\"dir\":" << json_string_escape(dir_.string()) << ",\"icon_size\":" << kIconSize << ",\"items\":[";
+    os << "{\"dir\":" << json_string_escape(dir_.string()) << ",\"icon_size\":" << kIconSize
+       << ",\"inset\":{\"top\":" << std::max(0, top) << ",\"left\":" << std::max(0, left)
+       << ",\"right\":" << std::max(0, right) << ",\"bottom\":" << std::max(0, bottom) << "},\"items\":[";
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const auto& it = items_[i];
         if (i) os << ",";
@@ -991,6 +1034,30 @@ gboolean DesktopIcons::on_debounce(gpointer data) {
     self->refresh();
     // refresh() may run callbacks that stop the monitor; don't touch self afterwards.
     return G_SOURCE_REMOVE;
+}
+
+ScreenInsets workarea_insets_for_monitor(int mon_x, int mon_y, int mon_width, int mon_height) {
+    ScreenInsets inset;
+    WorkAreaRect wa = read_workarea();
+    if (!wa.valid) return inset;
+    int x = std::max(0, mon_x), y = std::max(0, mon_y);
+    int w = std::max(1, mon_width), h = std::max(1, mon_height);
+    int wa_x = static_cast<int>(wa.x), wa_y = static_cast<int>(wa.y);
+    int wa_w = static_cast<int>(wa.w), wa_h = static_cast<int>(wa.h);
+    // Only apply if the work area overlaps this monitor at all.
+    if (wa_x >= x + w || wa_x + wa_w <= x || wa_y >= y + h || wa_y + wa_h <= y) return inset;
+    inset.left = std::max(0, std::min(w, wa_x - x));
+    inset.top = std::max(0, std::min(h, wa_y - y));
+    inset.right = std::max(0, std::min(w, (x + w) - (wa_x + wa_w)));
+    inset.bottom = std::max(0, std::min(h, (y + h) - (wa_y + wa_h)));
+    return inset;
+}
+
+std::string workarea_signature() {
+    WorkAreaRect wa = read_workarea();
+    if (!wa.valid) return "";
+    return std::to_string(wa.x) + "," + std::to_string(wa.y) + "," + std::to_string(wa.w) + "," +
+           std::to_string(wa.h);
 }
 
 bool xfdesktop_is_running() {

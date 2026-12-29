@@ -58,6 +58,7 @@ struct App {
     GtkWidget* detail_desc = nullptr;
     GtkWidget* detail_tags = nullptr;
     GtkWidget* detail_settings_box = nullptr;
+    GtkWidget* detail_settings_scroll = nullptr;
     GtkWidget* detail_buttons = nullptr;
     GtkWidget* monitor_combo = nullptr;
     GtkWidget* apply_button = nullptr;

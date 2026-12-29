@@ -52,6 +52,27 @@ void on_filter_clicked(GtkButton* btn, gpointer data) {
     app->library_rebuild_cards();
 }
 
+// Mouse wheel over a setting slider scrolls the settings panel instead of
+// accidentally changing the slider value.
+gboolean on_settings_scale_scroll(GtkWidget* widget, GdkEventScroll* event, gpointer data) {
+    (void)data;
+    GtkWidget* sw = gtk_widget_get_ancestor(widget, GTK_TYPE_SCROLLED_WINDOW);
+    if (!sw || !event) return FALSE;
+    GtkAdjustment* adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sw));
+    if (!adj) return FALSE;
+    double delta = 0.0;
+    if (event->direction == GDK_SCROLL_UP) delta = -48.0;
+    else if (event->direction == GDK_SCROLL_DOWN) delta = 48.0;
+    else if (event->direction == GDK_SCROLL_SMOOTH) delta = event->delta_y * 48.0;
+    else return FALSE;
+    double lower = gtk_adjustment_get_lower(adj);
+    double upper = gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj);
+    if (upper < lower) upper = lower;
+    double value = std::max(lower, std::min(upper, gtk_adjustment_get_value(adj) + delta));
+    gtk_adjustment_set_value(adj, value);
+    return TRUE;
+}
+
 } // namespace
 
 GtkWidget* App::build_library_page() {
@@ -101,7 +122,8 @@ GtkWidget* App::build_library_page() {
     GtkWidget* detail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 9);
     add_class(detail, "detail-panel");
     gtk_widget_set_size_request(detail, 372, -1);
-    gtk_box_pack_start(GTK_BOX(page), detail, FALSE, FALSE, 0);
+    gtk_widget_set_vexpand(detail, TRUE);
+    gtk_box_pack_start(GTK_BOX(page), detail, FALSE, TRUE, 0);
 
     preview_aspect = gtk_aspect_frame_new(nullptr, 0.5f, 0.5f, 16.0f / 9.0f, FALSE);
     gtk_widget_set_hexpand(preview_aspect, TRUE);
@@ -112,31 +134,42 @@ GtkWidget* App::build_library_page() {
     gtk_container_add(GTK_CONTAINER(preview_aspect), preview->widget());
     gtk_box_pack_start(GTK_BOX(detail), preview_aspect, FALSE, FALSE, 0);
 
+    // Description, tags and per-wallpaper settings scroll together so wallpapers
+    // with many controls (e.g. Nebula Shader) stay reachable in a compact window.
+    GtkWidget* info_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 9);
+    gtk_widget_set_hexpand(info_box, TRUE);
+    gtk_widget_set_valign(info_box, GTK_ALIGN_START);
     detail_title = mk_label("Select a wallpaper", "detail-title");
     gtk_label_set_ellipsize(GTK_LABEL(detail_title), PANGO_ELLIPSIZE_END);
-    gtk_box_pack_start(GTK_BOX(detail), detail_title, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info_box), detail_title, FALSE, FALSE, 0);
     detail_meta = mk_label("", "meta-pill");
     gtk_label_set_xalign(GTK_LABEL(detail_meta), 0.0f);
-    gtk_box_pack_start(GTK_BOX(detail), detail_meta, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info_box), detail_meta, FALSE, FALSE, 0);
     detail_desc = mk_label("", "detail-desc");
     gtk_label_set_line_wrap(GTK_LABEL(detail_desc), TRUE);
     gtk_label_set_line_wrap_mode(GTK_LABEL(detail_desc), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_max_width_chars(GTK_LABEL(detail_desc), 46);
     gtk_label_set_lines(GTK_LABEL(detail_desc), 4);
     gtk_label_set_ellipsize(GTK_LABEL(detail_desc), PANGO_ELLIPSIZE_END);
-    gtk_box_pack_start(GTK_BOX(detail), detail_desc, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info_box), detail_desc, FALSE, FALSE, 0);
     detail_tags = mk_label("", "hint");
     gtk_label_set_ellipsize(GTK_LABEL(detail_tags), PANGO_ELLIPSIZE_END);
-    gtk_box_pack_start(GTK_BOX(detail), detail_tags, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info_box), detail_tags, FALSE, FALSE, 0);
 
     GtkWidget* sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-    gtk_box_pack_start(GTK_BOX(detail), sep, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info_box), sep, FALSE, FALSE, 0);
     detail_settings_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-    gtk_box_pack_start(GTK_BOX(detail), detail_settings_box, FALSE, FALSE, 0);
+    gtk_widget_set_hexpand(detail_settings_box, TRUE);
+    gtk_box_pack_start(GTK_BOX(info_box), detail_settings_box, FALSE, FALSE, 0);
 
-    GtkWidget* spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_set_vexpand(spacer, TRUE);
-    gtk_box_pack_start(GTK_BOX(detail), spacer, TRUE, TRUE, 0);
+    detail_settings_scroll = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(detail_settings_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(detail_settings_scroll), TRUE);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(detail_settings_scroll), GTK_SHADOW_NONE);
+    gtk_widget_set_hexpand(detail_settings_scroll, TRUE);
+    gtk_widget_set_vexpand(detail_settings_scroll, TRUE);
+    gtk_container_add(GTK_CONTAINER(detail_settings_scroll), info_box);
+    gtk_box_pack_start(GTK_BOX(detail), detail_settings_scroll, TRUE, TRUE, 0);
 
     GtkWidget* apply_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     monitor_combo = gtk_combo_box_text_new();
@@ -277,6 +310,10 @@ void App::library_update_detail() {
 
 void App::library_build_settings() {
     clear_container(detail_settings_box);
+    if (detail_settings_scroll) {
+        GtkAdjustment* adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(detail_settings_scroll));
+        if (adj) gtk_adjustment_set_value(adj, gtk_adjustment_get_lower(adj));
+    }
     const Wallpaper* w = library.get(selected_id);
     if (!w) return;
     updating_controls = true;
@@ -337,6 +374,7 @@ void App::library_build_settings() {
             gtk_range_set_value(GTK_RANGE(scale), v);
             gtk_widget_set_hexpand(scale, TRUE);
             std::string key = def.key;
+            g_signal_connect(scale, "scroll-event", G_CALLBACK(on_settings_scale_scroll), nullptr);
             connect_simple(G_OBJECT(scale), "value-changed", [this, scale, key]() {
                 if (updating_controls) return;
                 library_send_setting(key, gtk_range_get_value(GTK_RANGE(scale)));

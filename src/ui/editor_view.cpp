@@ -667,6 +667,8 @@ void App::editor_schedule_preview() {
 
 void App::editor_refresh_preview_now() {
     if (!ed_preview || !editor_scene.is_object()) return;
+    // The preview renderer is only kept alive while the Editor tab is visible.
+    if (current_tab != "editor") return;
     if (editor_asset_dir.empty()) set_new_asset_dir(this);
     std::string base = file_uri(editor_asset_dir);
     if (base.empty() || base.back() != '/') base.push_back('/');
