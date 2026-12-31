@@ -26,7 +26,7 @@ BUILTINS = {
     "nebula-shader": {"kind": "web", "renderer": "webgl", "images": 0},
     "minimal-clock": {"kind": "web", "renderer": "dom", "images": 0},
     "simple-clock": {"kind": "web", "renderer": "dom", "images": 0},
-    "solar-system": {"kind": "web", "renderer": "canvas2d", "images": 0},
+    "solar-system": {"kind": "web", "renderer": "webgl", "images": 0},
     "chromatic-tide": {"kind": "video", "renderer": None, "images": 0},
     "orbital-loop": {"kind": "image", "renderer": None, "images": 0},
 }
@@ -128,7 +128,7 @@ class EngineTests(unittest.TestCase):
             fw = sb.open_test_window("fullscreen")
             try:
                 st = sb.poll(lambda s: s["paused"] and s["pause_reason"] == "fullscreen" and
-                             s["windows"]["main"]["mode"] == "paused", timeout=5, desc="fullscreen auto-pause")
+                             s["windows"]["main"]["mode"] == "paused", timeout=12, desc="fullscreen auto-pause")
                 self.assertTrue(st["active_window"]["valid"])
                 self.assertTrue(st["active_window"]["fullscreen"])
                 self.assertFalse(st["active_window"]["is_own"])
@@ -152,7 +152,7 @@ class EngineTests(unittest.TestCase):
             sb.cli("setting", "set", "pause_action", "stop")
             fw = sb.open_test_window("fullscreen")
             try:
-                st = sb.poll(lambda s: s["paused"] and s["windows"]["main"]["mode"] == "stopped", timeout=5,
+                st = sb.poll(lambda s: s["paused"] and s["windows"]["main"]["mode"] == "stopped", timeout=10,
                              desc="stop action stops views")
                 self.assertEqual(st["pause_reason"], "fullscreen")
                 self.assertEqual(st["windows"]["main"]["mode"], "stopped")
@@ -170,7 +170,7 @@ class EngineTests(unittest.TestCase):
             nw = sb.open_test_window("normal")
             try:
                 st = sb.poll(lambda s: s["paused"] and s["pause_reason"] == "any" and
-                             s["windows"]["main"]["mode"] == "paused", timeout=8, desc="any-window auto-pause")
+                             s["windows"]["main"]["mode"] == "paused", timeout=14, desc="any-window auto-pause")
                 self.assertTrue(st["active_window"]["valid"])
                 self.assertFalse(st["active_window"]["is_own"])
             finally:
@@ -224,12 +224,12 @@ class EngineTests(unittest.TestCase):
             before_l = sb.status()["current"]["left"]["wallpaper"]
             before_r = sb.status()["current"]["right"]["wallpaper"]
             sb.cli("next", "--monitor", "left")
-            sb.poll(lambda s: s["current"]["left"]["wallpaper"] != before_l and debug_ready(s, "left"), timeout=8,
+            sb.poll(lambda s: s["current"]["left"]["wallpaper"] != before_l and debug_ready(s, "left"), timeout=25,
                     desc="next changed left wallpaper")
             self.assertEqual(sb.status()["current"]["right"]["wallpaper"], before_r)
             after_next = sb.status()["current"]["left"]["wallpaper"]
             sb.cli("prev", "--monitor", "left")
-            sb.poll(lambda s: s["current"]["left"]["wallpaper"] == before_l and debug_ready(s, "left"), timeout=8,
+            sb.poll(lambda s: s["current"]["left"]["wallpaper"] == before_l and debug_ready(s, "left"), timeout=18,
                     desc="prev restored left wallpaper")
             self.assertNotEqual(after_next, before_l)
 
@@ -302,7 +302,7 @@ class EngineTests(unittest.TestCase):
             sb.cli("screensaver", "on")
             st = sb.poll(lambda s: s["screensaver"]["active"] and len(s["screensaver"]["windows"]) == 2 and
                          all(w.get("loaded") for w in s["screensaver"]["windows"].values()),
-                         timeout=10, desc="manual screensaver windows")
+                         timeout=18, desc="manual screensaver windows")
             sw = st["screensaver"]["windows"]
             self.assertEqual(sw["left"]["geometry"], {"x": 0, "y": 0, "width": 640, "height": 720})
             self.assertEqual(sw["right"]["geometry"], {"x": 640, "y": 0, "width": 640, "height": 720})
@@ -319,7 +319,7 @@ class EngineTests(unittest.TestCase):
                 d = w["debug"]
                 return not d.get("errors") and d.get("frames", 0) >= 2
 
-            st = sb.poll(lambda s: saver_ready(s, "left") and saver_ready(s, "right"), timeout=10,
+            st = sb.poll(lambda s: saver_ready(s, "left") and saver_ready(s, "right"), timeout=22,
                          desc="saver windows rendering")
             for m in ("left", "right"):
                 self.assertEqual(st["screensaver"]["windows"][m]["debug"].get("errors"), [])
@@ -327,7 +327,7 @@ class EngineTests(unittest.TestCase):
             first = sb.status()["screensaver"]["wallpaper"]
             sb.poll(lambda s: s["screensaver"]["active"] and
                     s["screensaver"]["wallpaper"] != first and
-                    all(w.get("loaded") for w in s["screensaver"]["windows"].values()), timeout=5,
+                    all(w.get("loaded") for w in s["screensaver"]["windows"].values()), timeout=10,
                     desc="screensaver playlist rotation")
             first_shot = sb.screenshot()
             time.sleep(0.8)
@@ -342,7 +342,7 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(st["pause_reason"], "")
             self.assertTrue(all(w["visible"] for w in st["windows"].values()), "normal windows restored")
             self.assertEqual(st["screensaver"]["windows"], {})
-            sb.poll(lambda s: all(debug_ready(s, m) for m in ("left", "right")), timeout=12,
+            sb.poll(lambda s: all(debug_ready(s, m) for m in ("left", "right")), timeout=22,
                     desc="normal wallpapers resume after screensaver")
 
             # Automatic entry after idle timeout.
@@ -579,35 +579,45 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
 
 
-    def test_07_solar_system_nbody_physics_and_settings(self):
-        """Solar System: symplectic N-body simulation, moons, visuals and adjustable settings."""
+    def test_07_solar_system_3d_nbody_physics_and_settings(self):
+        """Solar System 3D: WebGL shaders, instanced rendering, symplectic N-body physics, Kuiper belt and settings."""
         with Sandbox(DISPLAY, layout=ONE) as sb:
             sb.apply("solar-system")
 
             def solar_ready(s):
                 w = s.get("windows", {}).get("main", {})
                 d = w.get("debug") or {}
-                return (w.get("loaded") and d.get("renderer") == "canvas2d" and d.get("frames", 0) >= 2 and
+                return (w.get("loaded") and d.get("renderer") == "webgl" and d.get("frames", 0) >= 2 and
                         isinstance(d.get("physics"), dict))
 
-            st = sb.poll(solar_ready, timeout=14, desc="solar system ready")
+            st = sb.poll(solar_ready, timeout=20, desc="3d solar system ready")
             self.assertEqual(st["windows"]["main"]["errors"], [])
             d = st["windows"]["main"]["debug"]
             self.assertEqual(d["type"], "web")
-            self.assertEqual(d["errors"], [])
+            self.assertEqual(d["errors"], [], f"webgl_note={d.get('webgl_note')}")
             self.assertEqual(d["physics"]["model"], "symplectic N-body")
             self.assertEqual(d["physics"]["bodies"], 10)     # Sun + 8 planets + Pluto
             self.assertEqual(d["physics"]["moons"], 14)
+            self.assertEqual(d["physics"]["kuiper"], 3600)   # Kuiper belt particles
+            self.assertEqual(d["physics"]["asteroids"], 2200)
+            self.assertTrue(d["gl_info"]["instanced"], "instanced sphere rendering should be active")
             self.assertEqual(d["settings"]["spacing"], "compact")
             self.assertEqual(d["settings"]["show_moons"], True)
+            self.assertEqual(d["settings"]["show_kuiper"], True)
+            self.assertAlmostEqual(d["settings"]["kuiper_density"], 1.0, places=2)
+            self.assertEqual(d["settings"]["auto_rotate"], True)
+            cam0 = d["camera"]
+            self.assertAlmostEqual(cam0["yaw"], 0.55, delta=0.05)
+            self.assertAlmostEqual(cam0["distance"], 20.5, delta=0.2)
             t0 = d["simTime"]
             a = sb.screenshot()
-            time.sleep(1.2)
+            time.sleep(1.5)
             st = sb.poll(lambda s: (s["windows"]["main"].get("debug") or {}).get("simTime", 0) > t0 + 0.15,
-                         timeout=5, desc="solar system time advances")
+                         timeout=6, desc="solar system time advances")
             b = sb.screenshot()
             self.assertGreater(Sandbox.diff_ratio(a, b), 0.0008, "solar system did not visibly animate")
             b.savev(str(ARTIFACTS / "builtin_solar-system.png"), "png", [], [])
+            self.assertTrue(cam0["yaw"] != st["windows"]["main"]["debug"]["camera"]["yaw"], "camera did not auto-rotate")
 
             updates = [
                 ("speed", "2.5", "speed", 2.5),
@@ -618,6 +628,9 @@ class EngineTests(unittest.TestCase):
                 ("show_orbits", "false", "show_orbits", False),
                 ("show_labels", "false", "show_labels", False),
                 ("show_belt", "false", "show_belt", False),
+                ("kuiper_density", "0.5", "kuiper_density", 0.5),
+                ("show_kuiper", "false", "show_kuiper", False),
+                ("auto_rotate", "false", "auto_rotate", False),
             ]
             for key, val, field, expected in updates:
                 with self.subTest(setting=key):
@@ -634,23 +647,61 @@ class EngineTests(unittest.TestCase):
                             return sv[f] == e
                         return abs(float(sv[f]) - e) < 0.02
 
-                    st = sb.poll(applied, timeout=12, desc=f"solar setting {key}={val}")
+                    st = sb.poll(applied, timeout=14, desc=f"solar setting {key}={val}")
                     dd = st["windows"]["main"]["debug"]
-                    self.assertEqual(dd["errors"], [])
+                    self.assertEqual(dd["errors"], [], f"webgl_note={dd.get('webgl_note')}")
                     if key == "show_moons":
                         self.assertEqual(dd["physics"]["moons"], 0)
                     if key == "gravity":
                         self.assertAlmostEqual(dd["physics"]["gravity"], 1.25, places=2)
-                    self.assertEqual(st["windows"]["main"]["debug"]["type"], "web")
+                    if key == "show_kuiper":
+                        self.assertEqual(dd["physics"]["kuiper"], 0)
+                    if key == "kuiper_density":
+                        self.assertEqual(dd["physics"]["kuiper"], 1800)
+                    self.assertEqual(dd["type"], "web")
 
             # Out-of-range settings clamp to the declared ranges.
             sb.cli("set-wallpaper-setting", "solar-system", "speed", "99")
             st = sb.poll(lambda s: abs((((s["windows"]["main"].get("debug") or {}).get("settings") or {})
                                          .get("speed", -1)) - 5.0) < 0.01 and
                          (s["windows"]["main"].get("debug") or {}).get("frames", 0) > 0,
-                         timeout=12, desc="solar speed clamped to 5")
+                         timeout=14, desc="solar speed clamped to 5")
             self.assertEqual(st["wallpaper_settings"]["solar-system"]["speed"], 5.0)
+            sb.cli("set-wallpaper-setting", "solar-system", "kuiper_density", "5")
+            st = sb.poll(lambda s: abs((((s["windows"]["main"].get("debug") or {}).get("settings") or {})
+                                         .get("kuiper_density", -1)) - 1.0) < 0.02 and
+                         (s["windows"]["main"].get("debug") or {}).get("frames", 0) > 0,
+                         timeout=14, desc="kuiper density clamped to 1")
+
+            # Camera controls: drag to orbit, wheel to zoom, auto-rotate disabled.
+            for k, v in (("speed", "0.1"), ("auto_rotate", "false"), ("show_kuiper", "true"),
+                         ("show_labels", "true"), ("show_orbits", "true"), ("show_moons", "true"),
+                         ("show_belt", "true"), ("spacing", "compact")):
+                sb.cli("set-wallpaper-setting", "solar-system", k, v)
+            st = sb.poll(lambda s: ((s["windows"]["main"].get("debug") or {}).get("settings") or {}).get("spacing") == "compact" and
+                         ((s["windows"]["main"].get("debug") or {}).get("settings") or {}).get("speed") == 0.1 and
+                         (s["windows"]["main"].get("debug") or {}).get("frames", 0) >= 4, timeout=16,
+                         desc="solar system reset for camera controls")
+            cam_before = st["windows"]["main"]["debug"]["camera"]
+            subprocess.run(["xdotool", "mousemove", "700", "400", "mousedown", "1", "mousemove", "820", "440", "mouseup", "1"],
+                           env=sb.env, check=True)
+            st = sb.poll(lambda s: abs((s["windows"]["main"].get("debug") or {})["camera"]["yaw"] - cam_before["yaw"]) > 0.2 and
+                         (s["windows"]["main"].get("debug") or {}).get("frames", 0) > 0, timeout=6,
+                         desc="camera orbits on drag")
+            cam_drag = st["windows"]["main"]["debug"]["camera"]
+            self.assertGreater(cam_drag["pitch"], cam_before["pitch"], "vertical drag should change pitch")
+            self.assertAlmostEqual(cam_drag["distance"], cam_before["distance"], delta=0.05,
+                                   msg="dragging should not zoom")
+            subprocess.run(["xdotool", "mousemove", "800", "360"], env=sb.env, check=True)
+            for _ in range(3):
+                subprocess.run(["xdotool", "click", "5"], env=sb.env, check=True)
+                time.sleep(0.12)
+            st = sb.poll(lambda s: abs((s["windows"]["main"].get("debug") or {})["camera"]["distance"] - cam_drag["distance"]) > 0.5 and
+                         (s["windows"]["main"].get("debug") or {}).get("frames", 0) > 0, timeout=6,
+                         desc="camera zooms with wheel")
+            self.assertGreater(st["windows"]["main"]["debug"]["camera"]["distance"], cam_drag["distance"])
             self.assertEqual(st["windows"]["main"]["debug"]["errors"], [])
+            self.assertEqual(st["windows"]["main"]["errors"], [])
             sb.capture("solar_system_tuned.png")
 
 

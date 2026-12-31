@@ -20,8 +20,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | ![Playlists](docs/screenshots/ui_playlists.png) | ![Settings](docs/screenshots/ui_settings.png) |
 | **Desktop icons** | **Nebula cursor vortex** |
 | ![Desktop icons](docs/screenshots/desktop_icons.png) | ![Nebula Shader vortex](docs/screenshots/nebula_swirl_mouse.png) |
-| **Solar System** | **Simple Clock** |
-| ![Solar System](docs/screenshots/solar_system.png) | LiveWall's built-in low-memory clock-only wallpaper |
+| **Solar System 3D** | **Simple Clock** |
+| ![Solar System 3D](docs/screenshots/solar_system.png) | LiveWall's built-in low-memory clock-only wallpaper |
 
 ## Features
 
@@ -31,7 +31,8 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
   - **Images** — png, jpg, gif, webp, bmp, apng, avif, including animated GIFs.
   - **Web** — local HTML/JS/CSS wallpapers with DOM, Canvas 2D or real-time WebGL. Nebula Shader uses
     a fragment shader that twists the nebula into a spinning vortex under the cursor (with a Canvas 2D
-    fallback), Solar System runs a Canvas 2D physics simulation, and Simple Clock is a tiny DOM-only
+    fallback), Solar System 3D is a fully 3D WebGL orrery (procedural shader planets, instanced
+    spheres, camera orbit/zoom/follow, asteroid + Kuiper belts), and Simple Clock is a tiny DOM-only
     clock for the lowest possible memory/CPU footprint.
   - **Scenes** — a JSON scene format rendered by the built-in Canvas runtime: image, text, shape,
     particle and clock layers, float/sway/pulse/spin/orbit animations, mouse parallax, click ripples,
@@ -85,7 +86,7 @@ It is an original, clean-room implementation inspired by Wallpaper Engine's feat
 | Starlight Clock | scene | Analog + digital clock, star field, peaks, accent/speed settings |
 | Matrix Rain | web | Canvas 2D glyph rain with pointer spotlight, color + speed settings |
 | Nebula Shader | web | WebGL fractal plasma with cursor-centred vortex; swirl strength/radius/spin, parallax, flow speed + accent colour settings |
-| Solar System | web | Symplectic N-body Newtonian gravity with real masses/elements, nine planets + 14 moons, Saturn rings, asteroid belt, hover info; customizable speed, gravity, planet size, spacing, moons/orbits/labels/belt |
+| Solar System 3D | web | Fully 3D WebGL orrery: symplectic N-body Newtonian gravity with real masses/elements, Sun + nine planets + 14 moons, procedural shader surfaces (gas bands, Great Red Spot, Earth continents/clouds/glint/night lights, polar caps, atmospheres, sun plasma), Saturn rings with planet shadow, GPU asteroid belt + Kuiper belt (3,600 icy bodies beyond Neptune), starfield/Milky Way; drag to orbit, scroll to zoom, click a planet to follow; 11 settings (speed, gravity, planet size, spacing, moons, orbits, labels, asteroid belt, Kuiper belt, Kuiper density, auto-rotate) |
 | Simple Clock | web | Low-memory clock-only wallpaper: big digital time/date, DOM updates once per second, no canvas/WebGL/images/animations; accent, seconds, 24h and date settings |
 | Minimal Clock | web | Frosted glass clock, animated blobs, 12/24h, seconds, accent settings |
 | Chromatic Tide | video | 1280x720 looping H.264 gradient video |
@@ -120,7 +121,7 @@ livewall ui           # open the wallpaper browser (starts the engine daemon aut
 ```
 
 `install.sh` supports `--prefix PATH`, `--destdir DIR` (packaging) and `--uninstall`. `make dist`
-creates `dist/livewall-0.2.1.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
+creates `dist/livewall-0.3.0.tar.gz` (with a `.sha256` checksum). The repository's `PKGBUILD`
 packages that release tarball for Arch (`makepkg` alongside the downloaded tarball).
 
 The engine keeps running when the browser window is closed. Use the tray-less CLI or reopen the UI:
@@ -313,7 +314,13 @@ tests/        C++ unit tests + Python Xvfb integration harnesses
   bootstrap user script providing `window.LIVEWALL_SETTINGS`, `window.livewall.on(...)` and fallback
   hooks. Built-in Nebula Shader is a GLSL fragment shader with a cursor-centred vortex warp (`uMouse`,
   `uSwirlStrength`, `uSwirlRadius`, `uSwirlSpin`, `uParallax`) and adjustable settings for vortex
-  strength/radius/spin, mouse parallax, flow speed and accent colour.
+  strength/radius/spin, mouse parallax, flow speed and accent colour. Solar System 3D renders its Sun,
+  planets and moons with one instanced WebGL sphere draw call (ANGLE_instanced_arrays) using a single
+  procedural surface shader; the asteroid belt and Kuiper belt are GPU-animated point clouds whose
+  elliptical orbits (gravity, inclination, node, mean motion) are evaluated in the vertex shader.
+  A 2D overlay canvas draws labels, hover rings and planet info; adaptive internal resolution keeps
+  software WebGL (llvmpipe) responsive. A reduced 2D fallback is used only when WebGL or instancing is
+  unavailable.
 - **Desktop windows** — `Gdk.WindowTypeHint.DESKTOP`, keep-below, skip taskbar/pager, no focus, pinned
   to monitor geometry, with post-map geometry enforcement. Screensaver windows are normal keep-above
   windows covering each monitor. Normal desktop windows accept `text/uri-list` drops and forward them
@@ -354,7 +361,7 @@ The integration tests start their own Xvfb displays and engine sandboxes with te
 desktop directories — they never touch the user's live desktop or configuration. They render every
 built-in and check frame diffs, drive real fullscreen windows for auto-pause, simulate mouse/keyboard
 input for the screensaver, verify Nebula Shader's cursor vortex uniforms/pointer tracking/settings,
-Solar System's N-body bodies/moons/settings/clamping, Simple Clock rendering, panel-inset icon padding
+Solar System 3D's WebGL/instanced rendering, N-body bodies/moons, Kuiper belt count/density, all 11 settings and clamping, camera drag/zoom, Simple Clock rendering, panel-inset icon padding
 via `_NET_WORKAREA`, click actual UI controls with `xdotool`, exercise the scrollable detail panel,
 desktop icon selection, context menus, native dialogs
 and keyboard shortcuts, drag real file URIs from a GTK drag source onto the desktop, verify live

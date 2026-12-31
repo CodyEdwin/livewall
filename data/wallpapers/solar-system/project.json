@@ -1,13 +1,13 @@
 {
   "id": "solar-system",
-  "title": "Solar System",
+  "title": "Solar System 3D",
   "type": "web",
   "entry": "index.html",
   "thumbnail": "preview.png",
   "author": "LiveWall",
-  "description": "An interactive, customizable solar system: the Sun and nine planets are integrated with a symplectic N-body Newtonian gravity solver using real masses and orbital elements, with moons, Saturn's rings, an asteroid belt, glowing sun, starfield and hover info. Tune simulation speed, gravity strength, planet size, orbit spacing, moons, orbit paths, labels and the asteroid belt.",
-  "tags": ["web", "space", "solar-system", "physics", "canvas", "interactive", "moons"],
-  "version": 1,
+  "description": "A fully 3D, AAA-detail solar system rendered with WebGL shaders: the Sun and nine planets integrated with a symplectic N-body Newtonian gravity solver using real masses and orbital elements, procedural planet surfaces (gas bands, Great Red Spot, Earth continents/clouds/ocean glint/night lights, polar caps, atmospheres), 14 orbiting moons, Saturn's rings with planet shadow, a GPU asteroid belt and the icy Kuiper belt beyond Neptune, starfield and Milky Way band. Drag to orbit, scroll to zoom and click any planet to follow it. Tune simulation speed, gravity, planet size, orbit spacing, moons, orbits, labels, asteroid/Kuiper belts, Kuiper density and auto-rotation.",
+  "tags": ["web", "webgl", "3d", "space", "solar-system", "physics", "kuiper-belt", "moons", "interactive"],
+  "version": 2,
   "settings": [
     {"key": "speed", "type": "range", "label": "Simulation Speed", "min": 0.1, "max": 5.0, "step": 0.05, "default": 1.0},
     {"key": "gravity", "type": "range", "label": "Gravity Strength", "min": 0.5, "max": 1.5, "step": 0.05, "default": 1.0},
@@ -20,6 +20,9 @@
     {"key": "show_moons", "type": "bool", "label": "Show Moons", "default": true},
     {"key": "show_orbits", "type": "bool", "label": "Show Orbit Paths", "default": true},
     {"key": "show_labels", "type": "bool", "label": "Show Planet Labels", "default": true},
-    {"key": "show_belt", "type": "bool", "label": "Asteroid Belt", "default": true}
+    {"key": "show_belt", "type": "bool", "label": "Asteroid Belt", "default": true},
+    {"key": "show_kuiper", "type": "bool", "label": "Kuiper Belt", "default": true},
+    {"key": "kuiper_density", "type": "range", "label": "Kuiper Belt Density", "min": 0.2, "max": 1.0, "step": 0.05, "default": 1.0},
+    {"key": "auto_rotate", "type": "bool", "label": "Auto-Rotate Camera", "default": true}
   ]
 }

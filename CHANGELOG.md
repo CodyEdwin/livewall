@@ -4,6 +4,36 @@ All notable changes to LiveWall are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/) and
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-30
+
+### Changed
+
+- **Solar System 3D** — the Solar System built-in is now a fully 3D WebGL orrery:
+  - Instanced sphere rendering (Sun, nine planets, 14 moons in one GPU draw call) with a procedural
+    surface shader: rock/crater textures, polar caps, gas-giant bands and storms (including Jupiter's
+    Great Red Spot), Earth continents with oceans, clouds, ocean specular glint and night-side city
+    lights, ice-giant subtle bands, Fresnel atmosphere rims, Sun plasma animation and additive corona
+    glow, starfield and Milky Way band.
+  - Saturn rings with radial banding, Cassini gap and real planet shadow cast onto the rings.
+  - GPU-animated asteroid belt and **Kuiper belt** (3,600 icy bodies from 30–50 AU, inclined and
+    differentially rotating beyond Neptune/Pluto), both animated in the vertex shader.
+  - Interactive 3D camera: drag to orbit, scroll to zoom, click any planet or the Sun to follow it,
+    Escape or clicking empty space to return to the overview; auto-rotate toggle; labels with
+    collision avoidance, hover ring and info card.
+  - Symplectic N-body Newtonian gravity runs in real 3D (real masses, orbital elements, inclinations
+    and eccentricities); 14 moons orbit with axial tilts (Uranus' moons vertically, Triton
+    retrograde).
+  - Settings now include all previous 8 keys plus **Kuiper Belt** show/hide, **Kuiper Belt Density**
+    and **Auto-Rotate Camera** (11 total, displayed in the scrollable detail panel).
+  - Adaptive internal render resolution keeps software WebGL responsive; instanced draw calls and a
+    batched orbit-line buffer reduce per-frame cost.
+
+### Tests
+
+- Engine test updated for Solar System 3D: WebGL renderer, instanced sphere path, N-body bodies/moons,
+  3,600 Kuiper belt particles, asteroid count, live application of all 11 settings, clamping and
+  camera drag/zoom interaction. Preview screenshot and docs updated.
+
 ## [0.2.1] - 2026-12-29
 
 Bug fixes, memory reductions, a lightweight clock wallpaper and an interactive Solar System.
